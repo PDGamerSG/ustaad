@@ -1,0 +1,234 @@
+"""Diagnosis engine.
+
+Deterministic and stateless: the same evidence always gives the same answer, so
+every result can be explained and repeated. No language model is involved.
+
+Method: naive Bayes over the faults that can occur in the variant, plus one
+"unknown" fault for problems the graph does not know. The next check is the one
+with the highest expected information gain per minute of work.
+"""
+
+from math import log2
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from ustaad.models import Evidence, Fault, Knowledge
+
+UNKNOWN = "unknown"
+
+# How many field cases weigh as much as the seed value.
+PRIOR_STRENGTH = 30
+LINK_STRENGTH = 20
+
+# Probability of seeing evidence that the graph does not link to the fault.
+SYMPTOM_LEAK = 0.02
+DTC_LEAK = 0.01
+CHECK_LEAK = 0.08
+
+# The unknown fault explains everything a little and nothing well.
+UNKNOWN_PRIOR = 0.03
+UNKNOWN_SYMPTOM = 0.12
+UNKNOWN_DTC = 0.05
+UNKNOWN_CHECK = 0.25
+
+CONFIDENT = 0.85
+LIKELY = 0.6
+CONFIRMING_CHECK = 0.5
+MIN_GAIN_BITS = 0.03
+SETUP_MINUTES = 10
+
+
+class Answer(BaseModel):
+    check_id: str
+    result: Literal["yes", "no", "skip"]
+
+
+class Observations(BaseModel):
+    variant_id: str
+    symptoms: list[str] = Field(default_factory=list, max_length=40)
+    dtcs: list[str] = Field(default_factory=list, max_length=40)
+    answers: list[Answer] = Field(default_factory=list, max_length=60)
+
+
+class Reason(BaseModel):
+    kind: Literal["symptom", "dtc", "check"]
+    id: str
+    supports: bool
+
+
+class Candidate(BaseModel):
+    fault_id: str
+    probability: float
+    reasons: list[Reason]
+
+
+class Diagnosis(BaseModel):
+    status: Literal["need_symptom", "ask", "diagnosed", "handover"]
+    candidates: list[Candidate]
+    unknown_probability: float
+    next_check: str | None = None
+
+
+class Engine:
+    def __init__(self, knowledge: Knowledge, evidence: Evidence) -> None:
+        self.k = knowledge
+        self.e = evidence
+
+    # --- probabilities ---------------------------------------------------
+
+    def _priors(self, variant_id: str, faults: list[Fault]) -> dict[str, float]:
+        total_rate = sum(f.rate for f in faults)
+        seen = self.e.variant_fault.get(variant_id, {})
+        total_seen = sum(seen.get(f.id, 0) for f in faults)
+        return {
+            f.id: (1 - UNKNOWN_PRIOR)
+            * (PRIOR_STRENGTH * f.rate / total_rate + seen.get(f.id, 0))
+            / (PRIOR_STRENGTH + total_seen)
+            for f in faults
+        }
+
+    def _link(self, fault: Fault, kind: Literal["symptom", "dtc"], key: str) -> float:
+        """Probability of this symptom or code under the fault, seed blended with field data."""
+        if kind == "symptom":
+            seed = fault.symptoms.get(key, SYMPTOM_LEAK)
+            counts = self.e.fault_symptom
+        else:
+            seed = fault.dtcs.get(key, DTC_LEAK)
+            counts = self.e.fault_dtc
+        seen = counts.get(fault.id, {}).get(key, 0)
+        return (LINK_STRENGTH * seed + seen) / (LINK_STRENGTH + self.e.fault.get(fault.id, 0))
+
+    def _p_yes(self, fault_id: str, check_id: str) -> float:
+        if fault_id == UNKNOWN:
+            return UNKNOWN_CHECK
+        return self.k.faults[fault_id].checks.get(check_id, CHECK_LEAK)
+
+    def posterior(self, obs: Observations) -> dict[str, float]:
+        faults = self.k.faults_for(obs.variant_id)
+        scores = self._priors(obs.variant_id, faults)
+        scores[UNKNOWN] = UNKNOWN_PRIOR
+        symptoms, dtcs = set(obs.symptoms), set(obs.dtcs)
+        for f in faults:
+            for s in symptoms:
+                scores[f.id] *= self._link(f, "symptom", s)
+            for d in dtcs:
+                scores[f.id] *= self._link(f, "dtc", d)
+        scores[UNKNOWN] *= UNKNOWN_SYMPTOM ** len(symptoms) * UNKNOWN_DTC ** len(dtcs)
+        for a in obs.answers:
+            if a.result == "skip":
+                continue
+            for fault_id in scores:
+                p = self._p_yes(fault_id, a.check_id)
+                scores[fault_id] *= p if a.result == "yes" else 1 - p
+        return _normalise(scores)
+
+    # --- choosing the next check -----------------------------------------
+
+    def _gain(self, post: dict[str, float], check_id: str) -> float:
+        p_yes = sum(p * self._p_yes(f, check_id) for f, p in post.items())
+        yes = {f: p * self._p_yes(f, check_id) for f, p in post.items()}
+        no = {f: p * (1 - self._p_yes(f, check_id)) for f, p in post.items()}
+        after = p_yes * _entropy(_normalise(yes)) + (1 - p_yes) * _entropy(_normalise(no))
+        return _entropy(post) - after
+
+    def _best_check(self, post: dict[str, float], asked: set[str]) -> str | None:
+        options = {
+            c for f in post if f != UNKNOWN for c in self.k.faults[f].checks if c not in asked
+        }
+        scored = [(self._gain(post, c), c) for c in options]
+        scored = [
+            (gain / (SETUP_MINUTES + self.k.checks[c].minutes), c)
+            for gain, c in scored
+            if gain >= MIN_GAIN_BITS
+        ]
+        return max(scored)[1] if scored else None
+
+    def _confirming_check(self, fault_id: str, asked: set[str]) -> str | None:
+        options = [
+            (p, c)
+            for c, p in self.k.faults[fault_id].checks.items()
+            if p >= CONFIRMING_CHECK and c not in asked
+        ]
+        return max(options)[1] if options else None
+
+    # --- result ----------------------------------------------------------
+
+    def _reasons(self, fault: Fault, obs: Observations) -> list[Reason]:
+        reasons = [
+            Reason(kind="symptom", id=s, supports=s in fault.symptoms)
+            for s in dict.fromkeys(obs.symptoms)
+        ]
+        reasons += [
+            Reason(kind="dtc", id=d, supports=d in fault.dtcs) for d in dict.fromkeys(obs.dtcs)
+        ]
+        reasons += [
+            Reason(
+                kind="check",
+                id=a.check_id,
+                supports=(a.result == "yes")
+                == (fault.checks.get(a.check_id, CHECK_LEAK) >= CONFIRMING_CHECK),
+            )
+            for a in obs.answers
+            if a.result != "skip"
+        ]
+        return reasons
+
+    def _confirmed(self, fault_id: str, obs: Observations) -> bool:
+        checks = self.k.faults[fault_id].checks
+        return any(
+            a.result == "yes" and checks.get(a.check_id, 0) >= CONFIRMING_CHECK for a in obs.answers
+        )
+
+    def diagnose(self, obs: Observations) -> Diagnosis:
+        if not obs.symptoms and not obs.dtcs:
+            return Diagnosis(status="need_symptom", candidates=[], unknown_probability=0)
+
+        post = self.posterior(obs)
+        ranked = sorted(
+            ((p, f) for f, p in post.items() if f != UNKNOWN), key=lambda r: (-r[0], r[1])
+        )
+        candidates = [
+            Candidate(
+                fault_id=f,
+                probability=round(p, 4),
+                reasons=self._reasons(self.k.faults[f], obs),
+            )
+            for p, f in ranked[:5]
+            if p >= 0.01
+        ]
+
+        def result(status: str, check: str | None = None) -> Diagnosis:
+            return Diagnosis(
+                status=status,
+                candidates=candidates,
+                unknown_probability=round(post[UNKNOWN], 4),
+                next_check=check,
+            )
+
+        asked = {a.check_id for a in obs.answers}
+        top_p, top = ranked[0]
+        confirmed = self._confirmed(top, obs)
+
+        # Words and codes alone never close a diagnosis. One physical check must agree.
+        if top_p >= CONFIDENT:
+            if confirmed:
+                return result("diagnosed")
+            if check := self._confirming_check(top, asked):
+                return result("ask", check)
+        if check := self._best_check(post, asked):
+            return result("ask", check)
+        if top_p >= LIKELY and confirmed:
+            return result("diagnosed")
+        return result("handover")
+
+
+def _normalise(scores: dict[str, float]) -> dict[str, float]:
+    total = sum(scores.values())
+    if total <= 0:
+        return {k: 1 / len(scores) for k in scores}
+    return {k: v / total for k, v in scores.items()}
+
+
+def _entropy(dist: dict[str, float]) -> float:
+    return -sum(p * log2(p) for p in dist.values() if p > 0)
