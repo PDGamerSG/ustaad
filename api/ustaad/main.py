@@ -348,7 +348,9 @@ def close_case(body: CaseIn, store: StoreDep) -> CaseOut:
 
 
 class TriageIn(BaseModel):
-    text: str = Field(min_length=1, max_length=2000)
+    text: str = Field(default="", max_length=2000)
+    symptoms: list[str] = Field(default_factory=list, max_length=40)
+    """Picked by hand, for example a warning light."""
     variant_id: str
     lang: Lang = "en"
 
@@ -394,21 +396,26 @@ def worst(faults: list[Fault]) -> Severity:
 def triage(body: TriageIn, store: StoreDep, language: LanguageDep) -> TriageOut:
     k = store.knowledge()
     _require([body.variant_id], k.variants, "variant")
-    heard = language.understand(body.text, k, body.variant_id)
-    if not heard.symptoms and not heard.dtcs:
+    _require(body.symptoms, k.symptoms, "symptom")
+    symptoms, dtcs = list(dict.fromkeys(body.symptoms)), []
+    if body.text.strip():
+        heard = language.understand(body.text, k, body.variant_id)
+        symptoms = list(dict.fromkeys(symptoms + heard.symptoms))
+        dtcs = heard.dtcs
+    if not symptoms and not dtcs:
         return TriageOut(understood=False, symptoms=[], dtcs=[])
 
     faults = likely_faults(
         k,
         store.evidence(),
-        Observations(variant_id=body.variant_id, symptoms=heard.symptoms, dtcs=heard.dtcs),
+        Observations(variant_id=body.variant_id, symptoms=symptoms, dtcs=dtcs),
     )
     texts = language.localise([f.name for f in faults] + [f.owner for f in faults], body.lang)
     costs = [repair_cost(k, f) for f in faults]
     return TriageOut(
         understood=True,
-        symptoms=heard.symptoms,
-        dtcs=heard.dtcs,
+        symptoms=symptoms,
+        dtcs=dtcs,
         urgency=worst(faults),
         high_voltage=any(f.hv for f in faults),
         causes=[

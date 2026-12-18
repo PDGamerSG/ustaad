@@ -8,6 +8,7 @@ import { MicButton } from "@/components/mic-button";
 import { SelectField } from "@/components/select-field";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { WarningLights } from "@/components/warning-lights";
 import { useText } from "@/hooks/use-text";
 import { type Catalog, post, type Understanding } from "@/lib/api";
 import { useApp } from "@/lib/store";
@@ -118,6 +119,17 @@ export function Complaint({ catalog }: { catalog: Catalog }) {
             )}
           </section>
         )}
+
+        <WarningLights
+          className="mt-6"
+          known={variant?.symptoms ?? []}
+          chosen={symptoms}
+          onToggle={(id) =>
+            symptoms.includes(id)
+              ? set({ symptoms: symptoms.filter((s) => s !== id) })
+              : addEvidence([id], [])
+          }
+        />
 
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
           <SelectField
