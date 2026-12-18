@@ -22,9 +22,15 @@ export function readJobLink(params: URLSearchParams, catalog: Catalog) {
     return [{ check_id: id, result, ask: check.ask, ask_en: check.ask_en, byCar: true }];
   });
   return {
+    passportId: params.get("p"),
     variantId: car.id,
     symptoms: list("s").filter((s) => car.symptoms.includes(s)),
     dtcs: list("d").filter((d) => catalog.dtcs.some((x) => x.code === d)),
     answers: answers.filter((a, i) => answers.findIndex((b) => b.check_id === a.check_id) === i),
   };
+}
+
+/** A link that opens the workshop for a car that already has a service passport. */
+export function nextJobLink(car: string, passportId: string) {
+  return `/workshop?${new URLSearchParams({ car, p: passportId })}`;
 }

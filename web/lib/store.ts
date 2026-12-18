@@ -21,6 +21,8 @@ type Job = {
   safety: string[];
   startedAt: number | null;
   fixedBefore: number | null;
+  passportId: string | null;
+  odometer: string;
 };
 
 type State = Job & {
@@ -41,6 +43,8 @@ const emptyJob: Job = {
   safety: [],
   startedAt: null,
   fixedBefore: null,
+  passportId: null,
+  odometer: "",
 };
 
 const merge = (a: string[], b: string[]) => [...new Set([...a, ...b])];
@@ -63,6 +67,10 @@ export const useApp = create<State>()(
         })),
       newJob: () => set(emptyJob),
     }),
-    { name: "ustaad", version: 1 },
+    {
+      name: "ustaad",
+      version: 2,
+      migrate: (old) => ({ ...(old as State), passportId: null, odometer: "" }),
+    },
   ),
 );
