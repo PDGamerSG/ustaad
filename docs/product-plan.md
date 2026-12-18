@@ -1,0 +1,159 @@
+# Ustaad: product plan
+
+**One line:** a voice-first repair copilot that lets any mechanic in India diagnose a car in their own language, and turns every repair into field data for the manufacturer.
+
+Background and sources are in [research.md](research.md).
+
+## 1. Problem
+
+A Renault owner in a small town reports "the car jerks when I accelerate". The technician has a phone, a basic scan tool and a manual written in English. They swap the part they suspect. If it is the wrong part, the car comes back, the owner loses trust, and under a 7-year service promise Renault pays for the second visit.
+
+Three facts make this worse each year:
+
+1. Cars are getting harder to diagnose: turbo petrol engines, hybrids, then EVs. Fewer than 1% of India's 5 million mechanics hold a high-voltage certification.
+2. Renault is growing its network toward 500 showrooms and already runs more than 200 mobile workshops, far from any expert.
+3. After warranty, many owners move to independent garages. Renault then loses the parts sale and stops learning how its cars fail.
+
+## 2. Users
+
+| User | What they need | What Ustaad gives them |
+| --- | --- | --- |
+| Technician (dealer, Workshop on Wheels, independent garage) | The right fault, fast, in a language they speak, hands-free | A spoken conversation that asks which check to run next and reads out the repair steps |
+| Car owner | To know if the car is safe to drive, what is wrong and what it should cost | A helpline that triages the problem in their language and explains the repair afterwards |
+| Manufacturer (aftersales, quality, parts) | Fewer repeat repairs, fewer hotline calls, early sight of new faults | A console with first-time-fix rate, emerging fault clusters by model and region, and parts demand |
+
+## 3. How it works
+
+1. The technician picks the car (model, variant, year, odometer) and describes the complaint by voice, in any supported Indian language. Fault codes are added from a scan tool or typed in.
+2. Speech becomes text (Sarvam, with Gnani and the browser as fallbacks). A language model maps the words to symptom nodes in the knowledge graph. It does not diagnose.
+3. The diagnosis engine ranks fault modes from the graph: prior probability from past cases on that variant, multiplied by how strongly each reported symptom and code points to each fault.
+4. The engine picks the check that would split the remaining candidates best (highest expected information gain) and asks it aloud: "Is there white smoke at start-up?" The technician answers. Ranking updates. This repeats until one fault is clear.
+5. Ustaad reads out the repair procedure from the graph: steps, tools, labour time, the genuine part, and a remanufactured alternative with price and carbon saving. For high-voltage work it will not show the steps until the isolation checks are confirmed.
+6. The technician closes the job as fixed or not fixed. The case is written to the graph. Priors shift. The next technician with the same car gets a better answer.
+7. Across thousands of cases, the console shows the manufacturer which symptom and component pairs are rising for a given model, build period or region.
+
+### Design rule: the graph decides, the language model talks
+
+Repair steps come only from the graph. The language model translates, phrases questions and explains. If the graph holds no procedure for a fault, Ustaad says so and hands over to the hotline with the full case attached. This keeps the system auditable, which a manufacturer needs before it will let software guide a repair.
+
+## 4. What is in the product
+
+### Technician copilot (phone-first web app)
+
+- Vehicle picker and voice or text complaint in 11 languages
+- Fault code entry, with a simulated scan-tool feed for demos
+- Ranked hypotheses with the evidence for each
+- Guided checks chosen by information gain
+- Repair procedure, tools, labour time, parts (new and remanufactured)
+- High-voltage safety gate for EV and hybrid work
+- Job close-out that feeds the graph
+- Hand-over to hotline with the case attached
+
+### Owner helpline
+
+- Describe the problem in your language, by voice or text
+- Safe to drive or not, likely causes in plain words, cost range
+- Hand-over to a workshop with the pre-diagnosis attached
+- Plain-language repair summary after the job
+
+### Manufacturer console
+
+- First-time-fix rate, time to diagnosis, hotline hand-overs
+- Emerging fault radar: clusters that are growing faster than the baseline
+- Parts demand by region
+- Knowledge graph explorer
+
+### Platform
+
+- Neo4j knowledge graph: models, variants, systems, components, symptoms, fault codes, fault modes, checks, procedures, parts, cases
+- Diagnosis engine (deterministic, tested)
+- Language layer with provider failover: Claude for understanding and explanation; Sarvam for speech and translation; Gnani as the second speech provider; browser speech as the last fallback
+- Runs with no API keys in an offline mode, so the demo cannot fail on a network call
+
+## 5. Architecture
+
+```
+ Phone / browser (Next.js)
+   technician copilot | owner helpline | manufacturer console
+            |
+            v
+ API (FastAPI)
+   /sessions   diagnosis conversation
+   /triage     owner helpline
+   /insights   console metrics
+   /voice      speech in, speech out
+            |
+   +--------+-----------+----------------+
+   |                    |                |
+ Diagnosis engine   Language layer    Voice layer
+ (ranking, next     (Claude; offline  (Sarvam, Gnani,
+  best check)        fallback)         browser fallback)
+   |
+   v
+ Neo4j knowledge graph  <- seed data, closed cases
+```
+
+### Graph model
+
+```
+(Model)-[:HAS_VARIANT]->(Variant)
+(Variant)-[:HAS_SYSTEM]->(System)-[:HAS_COMPONENT]->(Component)
+(Symptom)-[:INDICATES {weight}]->(FaultMode)
+(DTC)-[:INDICATES {weight}]->(FaultMode)
+(FaultMode)-[:AFFECTS]->(Component)
+(FaultMode)-[:OCCURS_IN]->(Variant)
+(FaultMode)-[:CONFIRMED_BY {if_yes, if_no}]->(Check)
+(FaultMode)-[:FIXED_BY]->(Procedure)-[:HAS_STEP]->(Step)
+(Procedure)-[:REQUIRES]->(Part), (Procedure)-[:NEEDS]->(Tool)
+(Part)-[:REMAN_ALTERNATIVE]->(Part)
+(Case)-[:ON]->(Variant), (Case)-[:REPORTED]->(Symptom), (Case)-[:LOGGED]->(DTC)
+(Case)-[:RESOLVED_AS]->(FaultMode), (Case)-[:AT]->(Workshop)-[:IN]->(Region)
+```
+
+### Data honesty
+
+The seed graph uses the public OBD-II fault code standard and general automotive engineering knowledge for the petrol, turbo petrol and EV systems found in cars of this class. It is not Renault service data. Case history in the demo is synthetic and labelled as such. In a pilot, Renault's own service information and warranty records replace the seed.
+
+## 6. Why Renault can use it
+
+- **Problem owner:** Renault India aftersales, with RNTBCI aftersales engineering.
+- **Pilot:** 20 Workshop on Wheels units in Tamil Nadu for 12 weeks, in Tamil and English, on Kiger and Triber.
+- **Measures:** first-time-fix rate, minutes to diagnosis, hotline calls per 100 jobs (Renault's own French tool targets a 10% cut), genuine parts ordered per job.
+- **Fit with what exists:** fault codes arrive through the standard interface the current diagnosis tool uses. Ustaad adds the reasoning and the language. It can sit on top of Diag Predict when that reaches India.
+- **Low cost to try:** software only, runs on phones technicians already carry.
+
+## 7. Impact
+
+- **Owners:** fewer repeat visits, honest explanation in their language, lower cost of ownership.
+- **Mechanics:** a path from apprentice knowledge to documented skill, and a safe way into EV work.
+- **Renault:** lower warranty cost, parts revenue retained after warranty, and a field data loop that reaches independent garages.
+- **Environment:** a remanufactured part is offered on every eligible repair; right-first-time repairs avoid scrapping good parts.
+
+## 8. Business model beyond the hackathon
+
+- **Manufacturers:** yearly fee per workshop, plus the console. Start with Renault; the graph model is brand-neutral, so Nissan and others can be added as separate graphs.
+- **Independent garages:** free copilot. Revenue comes from a margin on genuine and remanufactured parts ordered through it.
+- **Insurers and fleet operators:** repair verification and downtime prediction, later.
+- **Why it scales:** each new language is a configuration change, each new brand is a new graph, and each closed job makes the product better. Markets with the same pattern (many informal mechanics, many languages) include Indonesia, Brazil and much of Africa.
+
+## 9. Build plan
+
+Each step lands as its own pull request.
+
+1. Research and product plan (these documents)
+2. Graph schema, seed knowledge and loader
+3. Diagnosis engine and session API, with tests
+4. Language and voice layer with provider failover and offline mode
+5. Technician copilot interface
+6. Owner helpline and manufacturer console
+7. Continuous integration, container setup, run instructions
+
+## 10. Risks
+
+| Risk | Answer |
+| --- | --- |
+| Wrong advice on a safety-critical repair | Steps come only from the graph; safety gate for high-voltage work; hand-over to hotline when confidence is low |
+| Seed data is not manufacturer data | Stated openly; the pilot replaces it; the engine does not change |
+| Speech recognition fails in a noisy workshop | Three speech providers in a chain; text entry always available; checks are yes or no questions |
+| Technicians do not adopt it | Voice-first and hands-free; shorter jobs mean more jobs per day |
+| Manufacturer data confidentiality | One graph per manufacturer; no cross-brand sharing |
