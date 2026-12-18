@@ -28,7 +28,7 @@ Three facts make this worse each year:
 2. Speech becomes text (Sarvam, with Gnani and the browser as fallbacks). A language model maps the words to symptom nodes in the knowledge graph. It does not diagnose.
 3. The diagnosis engine ranks fault modes from the graph: prior probability from past cases on that variant, multiplied by how strongly each reported symptom and code points to each fault.
 4. The engine picks the check that would split the remaining candidates best (highest expected information gain) and asks it aloud: "Is there white smoke at start-up?" The technician answers. Ranking updates. This repeats until one fault is clear.
-5. Ustaad reads out the repair procedure from the graph: steps, tools, labour time, the genuine part, and a remanufactured alternative with price and carbon saving. For high-voltage work it will not show the steps until the isolation checks are confirmed.
+5. Ustaad reads out the repair procedure from the graph: steps, tools, labour time, the genuine part, and a remanufactured alternative with its price. For high-voltage work it will not show the steps until the isolation checks are confirmed.
 6. The technician closes the job as fixed or not fixed. The case is written to the graph. Priors shift. The next technician with the same car gets a better answer.
 7. Across thousands of cases, the console shows the manufacturer which symptom and component pairs are rising for a given model, build period or region.
 
@@ -41,7 +41,7 @@ Repair steps come only from the graph. The language model translates, phrases qu
 ### Technician copilot (phone-first web app)
 
 - Vehicle picker and voice or text complaint in 11 languages
-- Fault code entry, with a simulated scan-tool feed for demos
+- Fault code entry by voice, text or list. A direct link to an OBD-II scan tool is planned for the pilot
 - Ranked hypotheses with the evidence for each
 - Guided checks chosen by information gain
 - Repair procedure, tools, labour time, parts (new and remanufactured)
@@ -67,7 +67,7 @@ Repair steps come only from the graph. The language model translates, phrases qu
 
 - Neo4j knowledge graph: models, variants, systems, components, symptoms, fault codes, fault modes, checks, procedures, parts, cases
 - Diagnosis engine (deterministic, tested)
-- Language layer with provider failover: Claude for understanding and explanation; Sarvam for speech and translation; Gnani as the second speech provider; browser speech as the last fallback
+- Language layer with provider failover: Claude for understanding, with Meta Muse as second choice; Sarvam for speech and translation; Gnani as the second speech provider; browser speech as the last fallback
 - Runs with no API keys in an offline mode, so the demo cannot fail on a network call
 
 ## 5. Architecture
@@ -78,10 +78,13 @@ Repair steps come only from the graph. The language model translates, phrases qu
             |
             v
  API (FastAPI)
-   /sessions   diagnosis conversation
-   /triage     owner helpline
-   /insights   console metrics
-   /voice      speech in, speech out
+   /understand  words to symptoms
+   /diagnose    ranked faults, next check
+   /repair      steps, parts, safety gate
+   /cases       close a job, teach the graph
+   /triage      owner helpline
+   /insights    console metrics
+   /voice       speech in, speech out
             |
    +--------+-----------+----------------+
    |                    |                |
@@ -97,17 +100,15 @@ Repair steps come only from the graph. The language model translates, phrases qu
 
 ```
 (Model)-[:HAS_VARIANT]->(Variant)
-(Variant)-[:HAS_SYSTEM]->(System)-[:HAS_COMPONENT]->(Component)
-(Symptom)-[:INDICATES {weight}]->(FaultMode)
-(DTC)-[:INDICATES {weight}]->(FaultMode)
-(FaultMode)-[:AFFECTS]->(Component)
-(FaultMode)-[:OCCURS_IN]->(Variant)
-(FaultMode)-[:CONFIRMED_BY {if_yes, if_no}]->(Check)
-(FaultMode)-[:FIXED_BY]->(Procedure)-[:HAS_STEP]->(Step)
-(Procedure)-[:REQUIRES]->(Part), (Procedure)-[:NEEDS]->(Tool)
-(Part)-[:REMAN_ALTERNATIVE]->(Part)
-(Case)-[:ON]->(Variant), (Case)-[:REPORTED]->(Symptom), (Case)-[:LOGGED]->(DTC)
-(Case)-[:RESOLVED_AS]->(FaultMode), (Case)-[:AT]->(Workshop)-[:IN]->(Region)
+(System)-[:HAS_COMPONENT]->(Component)
+(Symptom)-[:INDICATES {p}]->(Fault)
+(FaultCode)-[:INDICATES {p}]->(Fault)
+(Fault)-[:AFFECTS]->(Component)
+(Fault)-[:OCCURS_IN]->(Variant)
+(Fault)-[:CONFIRMED_BY {p_yes}]->(Check)
+(Fault)-[:FIXED_BY]->(Procedure)-[:REQUIRES]->(Part)
+(Case)-[:ON]->(Variant), (Case)-[:REPORTED]->(Symptom), (Case)-[:LOGGED]->(FaultCode)
+(Case)-[:RESOLVED_AS]->(Fault), (Case)-[:AT]->(Workshop)-[:IN]->(Region)
 ```
 
 ### Data honesty
@@ -134,7 +135,7 @@ The seed graph uses the public OBD-II fault code standard and general automotive
 - **Manufacturers:** yearly fee per workshop, plus the console. Start with Renault; the graph model is brand-neutral, so Nissan and others can be added as separate graphs.
 - **Independent garages:** free copilot. Revenue comes from a margin on genuine and remanufactured parts ordered through it.
 - **Insurers and fleet operators:** repair verification and downtime prediction, later.
-- **Why it scales:** each new language is a configuration change, each new brand is a new graph, and each closed job makes the product better. Markets with the same pattern (many informal mechanics, many languages) include Indonesia, Brazil and much of Africa.
+- **Why it scales:** each new language is one translation run and a review by a native speaker, each new brand is a new graph, and each closed job makes the product better. Markets with the same pattern (many informal mechanics, many languages) include Indonesia, Brazil and much of Africa.
 
 ## 9. Build plan
 

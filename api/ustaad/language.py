@@ -19,6 +19,7 @@ import httpx
 from pydantic import BaseModel, ValidationError
 
 from ustaad.config import Settings
+from ustaad.knowledge import load_translations
 from ustaad.models import Knowledge, Text
 
 log = logging.getLogger(__name__)
@@ -234,6 +235,7 @@ class Language:
         self._sarvam = (
             SarvamTranslator(settings.sarvam_api_key) if settings.sarvam_api_key else None
         )
+        self._stored = {lang: load_translations(lang) for lang in LANGUAGES if lang != "en"}
         self._cache: dict[tuple[str, str], str] = {}
 
     @property
@@ -256,19 +258,24 @@ class Language:
         )
 
     def localise(self, items: list[Text | str], lang: str) -> list[str]:
-        """Text in `lang`. Uses reviewed graph text first, then translation, then English."""
+        """Text in `lang`: graph text, stored translation, live translation, then English."""
         english = [i if isinstance(i, str) else i["en"] for i in items]
         if lang == "en":
             return english
-        reviewed = [None if isinstance(i, str) else i.get(lang) for i in items]
-        out = [r or self._cache.get((lang, e)) for r, e in zip(reviewed, english, strict=True)]
+        stored = self._stored.get(lang, {})
+        out = [
+            (None if isinstance(i, str) else i.get(lang))
+            or stored.get(e)
+            or self._cache.get((lang, e))
+            for i, e in zip(items, english, strict=True)
+        ]
         missing = list(dict.fromkeys(e for o, e in zip(out, english, strict=True) if o is None))
         if missing:
-            found = self._translate(missing, lang)
+            found = self.translate(missing, lang)
             out = [o or found.get(e, e) for o, e in zip(out, english, strict=True)]
         return out
 
-    def _translate(self, texts: list[str], lang: str) -> dict[str, str]:
+    def translate(self, texts: list[str], lang: str) -> dict[str, str]:
         providers: list[tuple[str, Callable[[], list[str]]]] = []
         if self._sarvam:
             sarvam = self._sarvam

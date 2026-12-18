@@ -1,5 +1,6 @@
 """Seed knowledge, stored as YAML next to this file."""
 
+import json
 from pathlib import Path
 
 import yaml
@@ -34,6 +35,16 @@ def load_seed() -> Knowledge:
     )
     validate(knowledge)
     return knowledge
+
+
+def translations_path(lang: str) -> Path:
+    return _DIR / "translations" / f"{lang}.json"
+
+
+def load_translations(lang: str) -> dict[str, str]:
+    """English text to `lang`, written by `python -m ustaad.translate_seed`."""
+    path = translations_path(lang)
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
 
 
 def validate(k: Knowledge) -> None:
