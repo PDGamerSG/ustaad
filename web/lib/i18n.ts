@@ -118,6 +118,12 @@ const en = {
   lightBattery: "Battery",
   lightTyre: "Tyre",
   lightTurtle: "Low power",
+  signIn: "Sign in",
+  signInHelp: "Sign in once a day to save jobs for this workshop.",
+  code: "Workshop code",
+  codeDemo: "Demo code: 1234",
+  codeWrong: "This code is wrong. Try again.",
+  codeWait: "Too many wrong codes. Wait one minute.",
 };
 
 export type Key = keyof typeof en;
@@ -237,6 +243,12 @@ const hi: Record<Key, string> = {
   lightBattery: "बैटरी",
   lightTyre: "टायर",
   lightTurtle: "कम पावर",
+  signIn: "साइन इन करें",
+  signInHelp: "इस वर्कशॉप के जॉब सेव करने के लिए दिन में एक बार साइन इन कीजिए।",
+  code: "वर्कशॉप कोड",
+  codeDemo: "डेमो कोड: 1234",
+  codeWrong: "यह कोड गलत है। फिर कोशिश कीजिए।",
+  codeWait: "कई बार गलत कोड डाला गया। एक मिनट रुकिए।",
 };
 
 const ta: Record<Key, string> = {
@@ -354,6 +366,12 @@ const ta: Record<Key, string> = {
   lightBattery: "பேட்டரி",
   lightTyre: "டயர்",
   lightTurtle: "குறைந்த பவர்",
+  signIn: "உள்நுழை",
+  signInHelp: "இந்த வொர்க்ஷாப்பின் ஜாப்களை சேமிக்க ஒரு நாளில் ஒருமுறை உள்நுழையுங்கள்.",
+  code: "வொர்க்ஷாப் கோட்",
+  codeDemo: "டெமோ கோட்: 1234",
+  codeWrong: "இந்த கோட் தவறு. மீண்டும் முயலுங்கள்.",
+  codeWait: "பல முறை தவறான கோட். ஒரு நிமிடம் காத்திருங்கள்.",
 };
 
 const screens: Record<string, Record<Key, string>> = { en, hi, ta };
