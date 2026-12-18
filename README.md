@@ -47,6 +47,7 @@ Copy `.env.example` to `.env` and fill in what you have.
 | `MUSE_API_KEY` | Second choice if Claude is not available |
 | `SARVAM_API_KEY` | Speech recognition, speech output and translation in Indian languages |
 | `GNANI_API_KEY` | Second choice for speech recognition |
+| `WORKSHOP_CODES`, `SECRET_KEY` | Real sign-in codes for workshops instead of the demo code |
 
 Then store the repair steps in the languages you need. This runs once and the result can be corrected by hand:
 
@@ -73,7 +74,7 @@ On 6000 simulated cars: 89% right fault, 2% wrong, 9% sent to the hotline. A mec
 - Job history in the console is synthetic. One cluster is planted to show how the radar works.
 - Prices are illustrative.
 - Hindi and Tamil text needs a review by a native speaker.
-- There is no sign-in yet. Anyone who can open the app can close a job and change what the graph learns. Add workshop accounts before a public launch.
+- Without `WORKSHOP_CODES` every workshop accepts the demo code 1234. Set real codes and a `SECRET_KEY` before others can reach the app, because closed jobs change what the graph learns.
 
 ## Layout
 
