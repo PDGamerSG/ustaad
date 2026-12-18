@@ -18,6 +18,8 @@ pytestmark = pytest.mark.skipif(not URI, reason="TEST_NEO4J_URI is not set")
 @pytest.fixture(scope="module")
 def graph():
     store = Neo4jStore(URI, "neo4j", os.getenv("TEST_NEO4J_PASSWORD", ""), "neo4j")
+    if store.has_cases():
+        pytest.fail("these tests need an empty database, start a new container")
     store.load(load_seed())
     yield store
     store.close()
