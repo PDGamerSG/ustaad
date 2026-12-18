@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Protocol
 
-from ustaad.models import Case, Evidence, Knowledge, Passport
+from ustaad.models import Booking, BookingStatus, Case, Evidence, Knowledge, Passport
 
 
 class Store(Protocol):
@@ -24,5 +24,15 @@ class Store(Protocol):
     def passport_cases(self, passport_id: str) -> list[Case]:
         """Oldest first."""
         ...
+
+    def add_booking(self, booking: Booking) -> None: ...
+
+    def booking(self, booking_id: str) -> Booking | None: ...
+
+    def open_bookings(self, workshop_id: str, since: datetime) -> list[Booking]:
+        """Bookings that have not arrived yet, oldest first."""
+        ...
+
+    def set_booking_status(self, booking_id: str, status: BookingStatus) -> None: ...
 
     def close(self) -> None: ...

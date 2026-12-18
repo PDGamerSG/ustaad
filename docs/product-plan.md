@@ -63,6 +63,19 @@ Repair steps come only from the graph. The language model translates, phrases qu
 - Hand-over to a workshop with the pre-diagnosis attached
 - Plain-language repair summary after the job
 
+### Service passport
+
+- Every closed job goes into the record of that car, across workshops
+- The owner gets it as a QR code. It holds no name and no number plate
+- It warns a buyer about an odometer that went back and faults that were never fixed
+- Only signed-in workshops can add to it
+
+### Cars on the way
+
+- The owner or the car tells a workshop that it is coming and gets a short code
+- The workshop sees the likely fault, the parts and whether high voltage skills are needed
+- The owner sees when the part is ready
+
 ### Manufacturer console
 
 - First-time-fix rate, time to diagnosis, hotline hand-overs

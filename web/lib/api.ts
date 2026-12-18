@@ -116,6 +116,27 @@ export type Passport = {
   }[];
 };
 
+export type BookingStatus = "waiting" | "part_ready" | "part_ordered" | "arrived";
+
+export type Booking = {
+  id: string;
+  code: string;
+  workshop: string;
+  car: string;
+  status: BookingStatus;
+  created_at: string;
+};
+
+export type Incoming = Booking & {
+  variant_id: string;
+  symptoms: string[];
+  dtcs: string[];
+  answers: { check_id: string; result: "yes" | "no" }[];
+  passport_id: string | null;
+  high_voltage: boolean;
+  expected: { name: string; probability: number; parts: string[] }[];
+};
+
 export type Insights = {
   generated_at: string;
   jobs: number;

@@ -34,8 +34,7 @@ function useSharedJob(catalog?: Catalog) {
     if (!job) return;
     const { newJob, set } = useApp.getState();
     newJob();
-    const known = job.symptoms.length + job.dtcs.length + job.answers.length > 0;
-    set({ ...job, startedAt: known ? Date.now() : null });
+    set(job);
     router.replace("/workshop");
   }, [catalog, params, router]);
 }

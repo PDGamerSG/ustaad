@@ -8,7 +8,7 @@ from hashlib import sha256
 from neo4j import Driver, GraphDatabase, RoutingControl
 
 from ustaad.knowledge import validate
-from ustaad.models import Case, Evidence, Knowledge, Passport
+from ustaad.models import Booking, BookingStatus, Case, Evidence, Knowledge, Passport
 
 EVIDENCE_TTL_SECONDS = 60
 BATCH = 500
@@ -29,6 +29,7 @@ CONSTRAINTS = [
     "CREATE CONSTRAINT IF NOT EXISTS FOR (n:Procedure) REQUIRE n.id IS UNIQUE",
     "CREATE CONSTRAINT IF NOT EXISTS FOR (n:Case) REQUIRE n.id IS UNIQUE",
     "CREATE CONSTRAINT IF NOT EXISTS FOR (n:Passport) REQUIRE n.id IS UNIQUE",
+    "CREATE CONSTRAINT IF NOT EXISTS FOR (n:Booking) REQUIRE n.id IS UNIQUE",
     "CREATE INDEX case_closed_at IF NOT EXISTS FOR (n:Case) ON (n.closed_at)",
 ]
 
@@ -405,3 +406,56 @@ class Neo4jStore:
 
     def passport_cases(self, passport_id: str) -> list[Case]:
         return self._cases("MATCH (:Passport {id: $id})-[:HAS_JOB]->(c:Case)", id=passport_id)
+
+    # --- bookings --------------------------------------------------------
+
+    def add_booking(self, booking: Booking) -> None:
+        row = booking.model_dump()
+        row["checks"] = json.dumps(row["checks"])
+        self._write(
+            """MATCH (w:Workshop {id: $workshop_id}) MATCH (v:Variant {id: $variant_id})
+            CREATE (b:Booking {id: $id, code: $code, status: $status, created_at: $created_at,
+                               symptoms: $symptoms, dtcs: $dtcs, checks_json: $checks,
+                               passport_id: $passport_id})
+            CREATE (b)-[:AT]->(w) CREATE (b)-[:FOR]->(v)""",
+            **row,
+        )
+
+    def _bookings(self, match: str, **params) -> list[Booking]:
+        rows = self._read(
+            match
+            + """
+            MATCH (b)-[:AT]->(w:Workshop) MATCH (b)-[:FOR]->(v:Variant)
+            RETURN b.id AS id, b.code AS code, w.id AS workshop_id, v.id AS variant_id,
+                   b.symptoms AS symptoms, b.dtcs AS dtcs, b.checks_json AS checks,
+                   b.passport_id AS passport_id, b.status AS status, b.created_at AS created_at
+            ORDER BY created_at""",
+            **params,
+        )
+        return [
+            Booking(
+                **{
+                    **r,
+                    "checks": json.loads(r["checks"]),
+                    "created_at": r["created_at"].to_native(),
+                }
+            )
+            for r in rows
+        ]
+
+    def booking(self, booking_id: str) -> Booking | None:
+        found = self._bookings("MATCH (b:Booking {id: $id})", id=booking_id)
+        return found[0] if found else None
+
+    def open_bookings(self, workshop_id: str, since: datetime) -> list[Booking]:
+        return self._bookings(
+            "MATCH (b:Booking)-[:AT]->(:Workshop {id: $workshop}) "
+            "WHERE b.status <> 'arrived' AND b.created_at >= $since",
+            workshop=workshop_id,
+            since=since,
+        )
+
+    def set_booking_status(self, booking_id: str, status: BookingStatus) -> None:
+        self._write(
+            "MATCH (b:Booking {id: $id}) SET b.status = $status", id=booking_id, status=status
+        )
