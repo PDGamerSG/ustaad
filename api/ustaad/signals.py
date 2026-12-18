@@ -59,6 +59,7 @@ class Rule(BaseModel):
     symptom: str | None = None
     check: str | None = None
     answer: Literal["yes", "no"] | None = None
+    action: Text | None = None
 
     @model_validator(mode="after")
     def one_result(self) -> Self:

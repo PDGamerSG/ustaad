@@ -25,7 +25,7 @@ def collect(k: Knowledge, lang: str) -> list[str]:
         + [c.ask for c in k.checks.values()]
         + [s.text for s in k.safety.values()]
         + [f.name for f in k.faults.values()]
-        + [r.text for r in load_book().rules]
+        + [t for r in load_book().rules for t in (r.text, r.action) if t]
         + [*load_book().actions.values(), load_book().code_stored]
     )
     texts = [t["en"] for t in by_language if lang not in t]

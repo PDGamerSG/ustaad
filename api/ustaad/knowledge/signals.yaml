@@ -33,6 +33,8 @@ signals:
 # when: every condition must hold in every sample of the last `seconds`.
 # swing_above compares the highest and the lowest value in that time.
 # once: one matching sample is enough.
+# action: advice for the driver when the general advice for "soon" is not enough.
+# Order matters: the first match becomes the headline, so the worst comes first.
 rules:
   - id: oil_pressure_low
     applies: petrol
@@ -62,6 +64,7 @@ rules:
     check: charging_low
     answer: "yes"
     text: { en: "The battery is not charging", hi: "बैटरी चार्ज नहीं हो रही", ta: "பேட்டரி சார்ஜ் ஆகவில்லை" }
+    action: { en: "Turn off the AC. Drive straight to a workshop and do not switch off on the way.", hi: "एसी बंद कीजिए। सीधे वर्कशॉप जाइए, रास्ते में इंजन बंद मत कीजिए।", ta: "ஏசியை அணையுங்கள். நேராக வொர்க்ஷாப்புக்கு செல்லுங்கள், வழியில் இன்ஜினை அணைக்காதீர்கள்." }
 
   - id: charging_ok
     applies: petrol
@@ -96,10 +99,10 @@ rules:
   - id: pads_worn
     applies: all
     seconds: 0
-    when: [{ signal: pad_wear, above: 85 }]
+    when: [{ signal: pad_wear, above: 92 }]
     check: pads_thin
     answer: "yes"
-    text: { en: "The brake pads are almost worn out", hi: "ब्रेक पैड लगभग घिस चुके हैं", ta: "பிரேக் பேட்கள் கிட்டத்தட்ட தேய்ந்துவிட்டன" }
+    text: { en: "The brake pads are worn out", hi: "ब्रेक पैड घिस चुके हैं", ta: "பிரேக் பேட்கள் தேய்ந்துவிட்டன" }
 
   - id: tyre_low
     applies: all
@@ -107,6 +110,7 @@ rules:
     when: [{ signal: tyre_low, is: [true] }]
     symptom: tyre_warning
     text: { en: "A tyre is low on air", hi: "एक टायर में हवा कम है", ta: "ஒரு டயரில் காற்று குறைவாக உள்ளது" }
+    action: { en: "Slow down. Fill air at the next fuel station and look for a puncture.", hi: "धीरे चलाइए। अगले पेट्रोल पंप पर हवा भरवाइए और पंचर देखिए।", ta: "மெதுவாக ஓட்டுங்கள். அடுத்த பெட்ரோல் பங்கில் காற்று நிரப்பி பஞ்சர் உள்ளதா என்று பாருங்கள்." }
 
   - id: cells_uneven
     applies: ev

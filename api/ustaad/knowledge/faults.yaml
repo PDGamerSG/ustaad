@@ -422,11 +422,11 @@ faults:
 
   - id: alternator_failed
     name: { en: "Alternator not charging", hi: "अल्टरनेटर चार्ज नहीं कर रहा", ta: "ஆல்டர்னேட்டர் சார்ஜ் செய்யவில்லை" }
-    owner: The part that charges the battery while driving has failed. The car can stop on the road.
+    owner: The part that charges the battery while driving has failed. Drive straight to a workshop. The car may not start again once you switch it off.
     system: Electrical
     component: Alternator
     applies: petrol
-    severity: stop
+    severity: soon
     rate: 3
     symptoms: { battery_light: 0.92, dim_lights: 0.65, no_crank: 0.45 }
     dtcs: { P0562: 0.7 }
