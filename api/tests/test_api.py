@@ -1,10 +1,11 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from ustaad.auth import DEMO_CODE, Auth
 from ustaad.config import Settings
 from ustaad.knowledge import load_seed
 from ustaad.language import Language
-from ustaad.main import app, get_language, get_store, get_voice
+from ustaad.main import app, get_auth, get_language, get_store, get_voice
 from ustaad.store.memory import MemoryStore
 from ustaad.voice import Voice
 
@@ -15,15 +16,22 @@ K = load_seed()
 def client():
     store = MemoryStore()
     settings = Settings(_env_file=None)
-    language, voice = Language(settings), Voice(settings)
+    language, voice, auth = Language(settings), Voice(settings), Auth(settings)
     app.dependency_overrides = {
         get_store: lambda: store,
         get_language: lambda: language,
         get_voice: lambda: voice,
+        get_auth: lambda: auth,
     }
     # Not used as a context manager, so the real start-up does not run.
     yield TestClient(app)
     app.dependency_overrides = {}
+
+
+def sign_in(client, workshop="ws-rj-1") -> dict:
+    body = {"workshop_id": workshop, "code": DEMO_CODE}
+    token = client.post("/workshop/sign-in", json=body).json()["token"]
+    return {"Authorization": f"Bearer {token}"}
 
 
 def test_full_job_in_hindi(client):
@@ -57,15 +65,16 @@ def test_full_job_in_hindi(client):
 
     job = {
         "variant_id": "kiger-10t",
-        "workshop_id": "ws-rj-1",
         "symptoms": heard["symptoms"],
         "dtcs": heard["dtcs"],
         "fault_id": "boost_hose_leak",
         "outcome": "fixed",
         "minutes": 30,
     }
-    assert client.post("/cases", json=job).json()["fixed_before"] == 1
-    assert client.post("/cases", json=job).json()["fixed_before"] == 2
+    assert client.post("/cases", json=job).status_code == 401
+    me = sign_in(client)
+    assert client.post("/cases", json=job, headers=me).json()["fixed_before"] == 1
+    assert client.post("/cases", json=job, headers=me).json()["fixed_before"] == 2
     assert client.get("/insights").json()["jobs"] == 2
 
 
@@ -117,9 +126,11 @@ def test_bad_input_is_refused(client, path, body):
 
 
 def test_a_fixed_job_needs_a_fault(client):
-    job = {"variant_id": "kwid-10", "workshop_id": "ws-tn-1", "minutes": 5}
-    assert client.post("/cases", json={**job, "outcome": "fixed"}).status_code == 422
-    assert client.post("/cases", json={**job, "outcome": "handover"}).status_code == 201
+    job, me = {"variant_id": "kwid-10", "minutes": 5}, sign_in(client)
+    fixed = client.post("/cases", json={**job, "outcome": "fixed"}, headers=me)
+    assert fixed.status_code == 422
+    handover = client.post("/cases", json={**job, "outcome": "handover"}, headers=me)
+    assert handover.status_code == 201
 
 
 def test_voice_without_keys(client):

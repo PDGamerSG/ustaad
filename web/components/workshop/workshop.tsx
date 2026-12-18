@@ -15,6 +15,7 @@ import { JobCard } from "@/components/workshop/job-card";
 import { Question } from "@/components/workshop/question";
 import { Repair } from "@/components/workshop/repair";
 import { Found, Handover } from "@/components/workshop/result";
+import { SignInDialog } from "@/components/workshop/sign-in";
 import { useCatalog } from "@/hooks/use-api";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { useText } from "@/hooks/use-text";
@@ -137,6 +138,9 @@ export function Workshop() {
         <div className="flex min-h-[calc(100svh-3.5rem)] flex-col lg:min-h-[40rem]">{screen()}</div>
         <JobCard catalog={catalog} diagnosis={started ? diagnosis : undefined} />
       </div>
+      <SignInDialog
+        workshopName={catalog.workshops.find((w) => w.id === workshopId)?.name ?? ""}
+      />
     </main>
   );
 }

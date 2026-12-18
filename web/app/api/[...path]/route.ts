@@ -1,6 +1,8 @@
 /** Passes browser calls to the Ustaad API, so the API address stays on the server. */
 
-const API_URL = process.env.API_URL ?? "http://localhost:8000";
+import { cookies } from "next/headers";
+
+import { API_URL, SESSION_COOKIE } from "@/lib/server";
 
 async function forward(request: Request, context: { params: Promise<{ path: string[] }> }) {
   const { path } = await context.params;
@@ -10,6 +12,8 @@ async function forward(request: Request, context: { params: Promise<{ path: stri
   const headers = new Headers();
   const type = request.headers.get("content-type");
   if (type) headers.set("content-type", type);
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (token) headers.set("authorization", `Bearer ${token}`);
 
   try {
     const response = await fetch(target, {
