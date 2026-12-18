@@ -12,11 +12,9 @@ from collections import Counter
 
 from pydantic import BaseModel
 
-from ustaad.engine import CHECK_LEAK, Answer, Engine, Observations
+from ustaad.engine import CHECK_LEAK, MAX_CHECKS, Answer, Engine, Observations
 from ustaad.knowledge import load_seed
 from ustaad.models import Evidence, Fault, Knowledge
-
-MAX_CHECKS = 12
 
 
 class Score(BaseModel):
@@ -37,7 +35,7 @@ def simulate(rng: random.Random, engine: Engine, variant: str, fault: Fault) -> 
         symptoms=_draw(rng, fault.symptoms) or [max(fault.symptoms, key=fault.symptoms.get)],
         dtcs=_draw(rng, fault.dtcs),
     )
-    for _ in range(MAX_CHECKS):
+    for _ in range(MAX_CHECKS + 1):
         d = engine.diagnose(obs)
         if d.status != "ask":
             break

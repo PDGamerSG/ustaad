@@ -1,0 +1,149 @@
+export type Severity = "stop" | "soon" | "plan";
+export type AnswerResult = "yes" | "no" | "skip";
+export type Outcome = "fixed" | "not_fixed" | "handover";
+
+export type Health = {
+  store: string;
+  language_models: string[];
+  can_translate: boolean;
+  can_listen: boolean;
+  can_speak: boolean;
+};
+
+export type Catalog = {
+  languages: { id: string; name: string }[];
+  variants: { id: string; model: string; name: string; planned: boolean; symptoms: string[] }[];
+  symptoms: { id: string; name: string }[];
+  dtcs: { code: string; name: string }[];
+  workshops: { id: string; name: string; region: string; kind: string }[];
+  regions: { id: string; name: string }[];
+};
+
+export type Understanding = { symptoms: string[]; dtcs: string[]; source: string };
+
+export type Reason = {
+  kind: "symptom" | "dtc" | "check";
+  id: string;
+  label: string;
+  supports: boolean;
+};
+
+export type Candidate = {
+  fault_id: string;
+  name: string;
+  system: string;
+  component: string;
+  severity: Severity;
+  hv: boolean;
+  probability: number;
+  reasons: Reason[];
+};
+
+export type Check = {
+  id: string;
+  ask: string;
+  ask_en: string;
+  how: string;
+  how_en: string;
+  minutes: number;
+};
+
+export type Diagnosis = {
+  status: "need_symptom" | "ask" | "diagnosed" | "handover";
+  candidates: Candidate[];
+  unknown_probability: number;
+  next_check: Check | null;
+};
+
+export type Repair = {
+  locked: boolean;
+  safety: { id: string; text: string; text_en: string }[];
+  minutes: number | null;
+  tools: string[];
+  steps: { text: string; text_en: string }[];
+  parts: { id: string; name: string; price: number; reman_price: number | null }[];
+};
+
+export type Triage = {
+  understood: boolean;
+  symptoms: string[];
+  dtcs: string[];
+  urgency: Severity | null;
+  high_voltage: boolean;
+  causes: { fault_id: string; name: string; explanation: string }[];
+  cost_low: number | null;
+  cost_high: number | null;
+};
+
+export type Insights = {
+  generated_at: string;
+  jobs: number;
+  demo_jobs: number;
+  fixed_rate: number;
+  handover_rate: number;
+  average_minutes: number;
+  weeks: { start: string; jobs: number; fixed_rate: number | null }[];
+  clusters: {
+    variant_id: string;
+    fault_id: string;
+    recent: number;
+    expected: number;
+    ratio: number;
+    p_value: number;
+    top_region: string;
+    top_region_share: number;
+  }[];
+  parts: { part_id: string; total: number; by_region: Record<string, number> }[];
+  top_faults: { fault_id: string; count: number }[];
+  names: Record<"variants" | "faults" | "parts" | "regions", Record<string, string>>;
+};
+
+export type NodeKind = "symptom" | "dtc" | "fault" | "check" | "part" | "component";
+export type Graph = {
+  nodes: { id: string; kind: NodeKind; label: string }[];
+  edges: { source: string; target: string; weight: number | null }[];
+};
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+async function read<T>(response: Response): Promise<T> {
+  if (response.ok) return response.json();
+  const body = await response.json().catch(() => null);
+  const detail = typeof body?.detail === "string" ? body.detail : "The request was refused.";
+  throw new ApiError(response.status, detail);
+}
+
+export async function get<T>(path: string): Promise<T> {
+  return read<T>(await fetch(`/api${path}`));
+}
+
+export async function post<T>(path: string, body: unknown): Promise<T> {
+  const form = body instanceof FormData;
+  return read<T>(
+    await fetch(`/api${path}`, {
+      method: "POST",
+      headers: form ? undefined : { "content-type": "application/json" },
+      body: form ? body : JSON.stringify(body),
+    }),
+  );
+}
+
+/** Fetcher for SWR keys of the form [path, body]. */
+export function postKey<T>([path, body]: [string, unknown]): Promise<T> {
+  return post<T>(path, body);
+}
+
+const rupees = new Intl.NumberFormat("en-IN", {
+  style: "currency",
+  currency: "INR",
+  maximumFractionDigits: 0,
+});
+
+export const money = (amount: number) => rupees.format(amount);

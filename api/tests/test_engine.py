@@ -1,6 +1,6 @@
 import pytest
 
-from ustaad.engine import Answer, Engine, Observations
+from ustaad.engine import MAX_CHECKS, Answer, Engine, Observations
 from ustaad.evaluate import evaluate
 from ustaad.knowledge import load_seed
 from ustaad.models import Evidence
@@ -75,6 +75,7 @@ def test_contradicting_evidence_goes_to_the_hotline(engine):
             break
         o.answers.append(Answer(check_id=d.next_check, result="no"))
     assert d.status == "handover"
+    assert len(o.answers) <= MAX_CHECKS
 
 
 def test_only_faults_of_the_variant_are_considered(engine):
