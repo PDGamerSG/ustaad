@@ -17,7 +17,7 @@ export function SiteHeader() {
   // The in-car screen fills the display and has its own top bar.
   if (path === "/car") return null;
   return (
-    <header className="bg-dado-deep text-white">
+    <header className="bg-dado-deep text-white print:hidden">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-4 sm:px-6">
         <Link href="/" className="type-wide text-lg sm:text-xl outline-offset-4">
           Ustaad
