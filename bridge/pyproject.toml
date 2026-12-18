@@ -9,7 +9,7 @@ dependencies = ["obd>=0.7.3", "kuksa-client>=0.6"]
 ustaad-bridge = "ustaad_bridge.__main__:main"
 
 [dependency-groups]
-dev = ["ELM327-emulator>=4.0", "pytest>=8.3", "pyyaml>=6.0", "ruff>=0.8"]
+dev = ["ELM327-emulator==3.0.3", "pytest>=8.3", "pyyaml>=6.0", "ruff>=0.8"]
 
 [build-system]
 requires = ["hatchling"]
