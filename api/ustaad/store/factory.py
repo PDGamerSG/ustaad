@@ -24,8 +24,9 @@ def open_store(settings: Settings) -> Store:
         settings.neo4j_password,
         settings.neo4j_database,
     )
-    if not graph.has_knowledge():
-        graph.load(load_seed())
+    seed = load_seed()
+    if not graph.has_seed(seed):
+        graph.load(seed)
     if settings.demo_cases and not graph.has_cases():
         graph.add_cases(generate(graph.knowledge(), now))
     return graph

@@ -3,6 +3,7 @@
 import json
 import time
 from datetime import datetime
+from hashlib import sha256
 
 from neo4j import Driver, GraphDatabase, RoutingControl
 
@@ -57,6 +58,10 @@ CALL (c, row) {
 """
 
 
+def seed_version(k: Knowledge) -> str:
+    return sha256(k.model_dump_json().encode()).hexdigest()[:16]
+
+
 class Neo4jStore:
     name = "neo4j"
 
@@ -82,8 +87,10 @@ class Neo4jStore:
 
     # --- knowledge -------------------------------------------------------
 
-    def has_knowledge(self) -> bool:
-        return bool(self._read("MATCH (f:Fault) RETURN f.id AS id LIMIT 1"))
+    def has_seed(self, k: Knowledge) -> bool:
+        """True if the graph holds exactly this version of the seed."""
+        rows = self._read("MATCH (s:Seed) RETURN s.version AS version")
+        return [r["version"] for r in rows] == [seed_version(k)]
 
     def has_cases(self) -> bool:
         return bool(self._read("MATCH (c:Case) RETURN c.id AS id LIMIT 1"))
@@ -158,6 +165,7 @@ class Neo4jStore:
             rows=[p.model_dump() for p in k.parts.values()],
         )
         self._load_faults(k)
+        self._write("MERGE (s:Seed) SET s.version = $version", version=seed_version(k))
         self._knowledge = None
 
     def _load_faults(self, k: Knowledge) -> None:
