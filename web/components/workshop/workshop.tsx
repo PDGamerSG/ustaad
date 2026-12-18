@@ -1,0 +1,171 @@
+"use client";
+
+import { CircleCheckBig } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect } from "react";
+import useSWR from "swr";
+
+import { ApiProblem } from "@/components/api-problem";
+import { LanguageSelect } from "@/components/language-select";
+import { SelectField } from "@/components/select-field";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Complaint } from "@/components/workshop/complaint";
+import { JobCard } from "@/components/workshop/job-card";
+import { Question } from "@/components/workshop/question";
+import { Repair } from "@/components/workshop/repair";
+import { Found, Handover } from "@/components/workshop/result";
+import { useCatalog } from "@/hooks/use-api";
+import { useHydrated } from "@/hooks/use-hydrated";
+import { useText } from "@/hooks/use-text";
+import { type Catalog, type Diagnosis, postKey } from "@/lib/api";
+import { useApp } from "@/lib/store";
+import { cn } from "@/lib/utils";
+
+/** Opens a job from a link that an owner shared: ?car=…&s=…&d=… */
+function useSharedJob(catalog?: Catalog) {
+  const params = useSearchParams();
+  const router = useRouter();
+  useEffect(() => {
+    const car = catalog?.variants.find((v) => v.id === params.get("car"));
+    if (!catalog || !car) return;
+    const list = (key: string) => params.get(key)?.split(",").filter(Boolean) ?? [];
+    const { newJob, set, addEvidence } = useApp.getState();
+    newJob();
+    set({ variantId: car.id });
+    addEvidence(
+      list("s").filter((s) => car.symptoms.includes(s)),
+      list("d").filter((d) => catalog.dtcs.some((x) => x.code === d)),
+    );
+    router.replace("/workshop");
+  }, [catalog, params, router]);
+}
+
+export function Workshop() {
+  const hydrated = useHydrated();
+  const t = useText();
+  const app = useApp();
+  const { lang, variantId, workshopId, symptoms, dtcs, answers, stage, set } = app;
+  const { data: catalog, error: catalogError, mutate: retryCatalog } = useCatalog(lang);
+  useSharedJob(hydrated ? catalog : undefined);
+
+  const started = symptoms.length + dtcs.length > 0;
+  const {
+    data: diagnosis,
+    error,
+    isLoading,
+    mutate: retry,
+  } = useSWR<Diagnosis>(
+    hydrated && started
+      ? [
+          "/diagnose",
+          {
+            variant_id: variantId,
+            symptoms,
+            dtcs,
+            answers: answers.map(({ check_id, result }) => ({ check_id, result })),
+            lang,
+          },
+        ]
+      : null,
+    postKey,
+    { revalidateOnFocus: false, keepPreviousData: true },
+  );
+
+  if (catalogError && !catalog) {
+    return (
+      <main className="mx-auto w-full max-w-6xl flex-1 p-6">
+        <ApiProblem onRetry={() => retryCatalog()} />
+      </main>
+    );
+  }
+  if (!hydrated || !catalog) {
+    return (
+      <main className="mx-auto w-full max-w-6xl flex-1 space-y-4 p-6">
+        <Skeleton className="h-11 w-full" />
+        <Skeleton className="h-[70vh] w-full" />
+      </main>
+    );
+  }
+
+  const top = diagnosis?.candidates[0];
+
+  function screen() {
+    if (stage === "closed") return <Closed />;
+    if (stage === "complaint" || !started) return <Complaint catalog={catalog!} />;
+    if (error) {
+      return (
+        <div className="flex-1 px-5 sm:px-8">
+          <ApiProblem onRetry={() => retry()} />
+        </div>
+      );
+    }
+    if (!diagnosis) return <Skeleton className="m-8 h-64 flex-1" />;
+    if (stage === "repair" && top) return <Repair candidate={top} />;
+    if (diagnosis.next_check) return <Question check={diagnosis.next_check} busy={isLoading} />;
+    if (diagnosis.status === "diagnosed" && top) return <Found candidate={top} />;
+    return <Handover diagnosis={diagnosis} />;
+  }
+
+  return (
+    <main lang={lang} className="mx-auto flex w-full max-w-6xl flex-1 flex-col lg:px-6 lg:py-6">
+      {/* On a phone the pickers leave the screen once the checks begin. */}
+      <div
+        className={cn(
+          "grid grid-cols-2 gap-3 px-5 pt-5 sm:px-8 lg:grid-cols-4 lg:px-0 lg:pt-0 lg:pb-5",
+          started && stage !== "complaint" && "max-lg:hidden",
+        )}
+      >
+        <SelectField
+          label={t("car")}
+          className="col-span-2"
+          value={variantId}
+          options={catalog.variants.map((v) => ({ value: v.id, label: v.name }))}
+          onChange={(id) => {
+            app.newJob();
+            set({ variantId: id });
+          }}
+        />
+        <SelectField
+          label={t("workshop")}
+          value={workshopId}
+          options={catalog.workshops.map((w) => ({ value: w.id, label: w.name }))}
+          onChange={(id) => set({ workshopId: id })}
+        />
+        <LanguageSelect />
+      </div>
+
+      {/* The wall: what to read above the line, what to press below it. */}
+      <div className="grid flex-1 lg:grid-cols-[1.45fr_1fr] lg:overflow-hidden lg:rounded-xl lg:ring-1 lg:ring-border">
+        <div className="flex min-h-[calc(100svh-3.5rem)] flex-col lg:min-h-[40rem]">{screen()}</div>
+        <JobCard catalog={catalog} diagnosis={started ? diagnosis : undefined} />
+      </div>
+    </main>
+  );
+}
+
+function Closed() {
+  const t = useText();
+  const { fixedBefore, newJob } = useApp();
+  return (
+    <>
+      <div className="flex-1 px-5 pt-7 pb-6 sm:px-8 sm:pt-10" role="status">
+        <h1 className="type-wide flex items-center gap-3 text-3xl sm:text-4xl">
+          <CircleCheckBig className="size-9 shrink-0 text-dado" aria-hidden />
+          {t("saved")}
+        </h1>
+        <p className="mt-4 max-w-prose text-lg">
+          {fixedBefore ? t("savedCount", { n: fixedBefore }) : t("savedOther")}
+        </p>
+      </div>
+      <div className="sticky bottom-0 z-10 grid bg-dado p-4 sm:p-8">
+        <Button
+          onClick={newJob}
+          className="min-h-16 rounded-xl bg-marigold text-lg font-semibold text-foreground hover:bg-marigold/90"
+        >
+          {t("newJob")}
+        </Button>
+      </div>
+    </>
+  );
+}
