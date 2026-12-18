@@ -8,7 +8,7 @@ from hashlib import sha256
 from neo4j import Driver, GraphDatabase, RoutingControl
 
 from ustaad.knowledge import validate
-from ustaad.models import Case, Evidence, Knowledge
+from ustaad.models import Case, Evidence, Knowledge, Passport
 
 EVIDENCE_TTL_SECONDS = 60
 BATCH = 500
@@ -28,6 +28,7 @@ CONSTRAINTS = [
     "CREATE CONSTRAINT IF NOT EXISTS FOR (n:Fault) REQUIRE n.id IS UNIQUE",
     "CREATE CONSTRAINT IF NOT EXISTS FOR (n:Procedure) REQUIRE n.id IS UNIQUE",
     "CREATE CONSTRAINT IF NOT EXISTS FOR (n:Case) REQUIRE n.id IS UNIQUE",
+    "CREATE CONSTRAINT IF NOT EXISTS FOR (n:Passport) REQUIRE n.id IS UNIQUE",
     "CREATE INDEX case_closed_at IF NOT EXISTS FOR (n:Case) ON (n.closed_at)",
 ]
 
@@ -37,7 +38,8 @@ MATCH (v:Variant {id: row.variant_id})
 MATCH (w:Workshop {id: row.workshop_id})
 MERGE (c:Case {id: row.id})
 ON CREATE SET c.outcome = row.outcome, c.minutes = row.minutes,
-              c.closed_at = row.closed_at, c.source = row.source
+              c.closed_at = row.closed_at, c.source = row.source,
+              c.odometer_km = row.odometer_km
 MERGE (c)-[:ON]->(v)
 MERGE (c)-[:AT]->(w)
 WITH c, row
@@ -54,6 +56,10 @@ CALL (c, row) {
 CALL (c, row) {
   MATCH (f:Fault {id: row.fault_id})
   MERGE (c)-[:RESOLVED_AS]->(f)
+}
+CALL (c, row) {
+  MATCH (p:Passport {id: row.passport_id})
+  MERGE (p)-[:HAS_JOB]->(c)
 }
 """
 
@@ -72,6 +78,8 @@ class Neo4jStore:
         self._evidence: Evidence | None = None
         self._evidence_at = 0.0
         self._knowledge: Knowledge | None = None
+        for statement in CONSTRAINTS:
+            self._write(statement)
 
     def close(self) -> None:
         self._driver.close()
@@ -97,9 +105,6 @@ class Neo4jStore:
 
     def load(self, k: Knowledge) -> None:
         """Write the seed knowledge. Safe to run again: it updates in place."""
-        for statement in CONSTRAINTS:
-            self._write(statement)
-
         self._write(
             "UNWIND $rows AS row MERGE (n:Region {id: row.id}) SET n.name = row.name",
             rows=[r.model_dump() for r in k.regions.values()],
@@ -359,16 +364,44 @@ class Neo4jStore:
         self._evidence, self._evidence_at = evidence, time.monotonic()
         return evidence
 
-    def cases_since(self, since: datetime) -> list[Case]:
+    def _cases(self, match: str, **params) -> list[Case]:
         rows = self._read(
-            """MATCH (c:Case) WHERE c.closed_at >= $since
+            match
+            + """
             MATCH (c)-[:ON]->(v:Variant) MATCH (c)-[:AT]->(w:Workshop)
             OPTIONAL MATCH (c)-[:RESOLVED_AS]->(f:Fault)
+            OPTIONAL MATCH (p:Passport)-[:HAS_JOB]->(c)
             RETURN c.id AS id, v.id AS variant_id, w.id AS workshop_id, f.id AS fault_id,
                    c.outcome AS outcome, c.minutes AS minutes, c.closed_at AS closed_at,
-                   c.source AS source,
+                   c.source AS source, c.odometer_km AS odometer_km, p.id AS passport_id,
                    COLLECT { MATCH (c)-[:REPORTED]->(s:Symptom) RETURN s.id } AS symptoms,
-                   COLLECT { MATCH (c)-[:LOGGED]->(d:FaultCode) RETURN d.code } AS dtcs""",
-            since=since,
+                   COLLECT { MATCH (c)-[:LOGGED]->(d:FaultCode) RETURN d.code } AS dtcs
+            ORDER BY closed_at""",
+            **params,
         )
         return [Case(**{**r, "closed_at": r["closed_at"].to_native()}) for r in rows]
+
+    def cases_since(self, since: datetime) -> list[Case]:
+        return self._cases("MATCH (c:Case) WHERE c.closed_at >= $since", since=since)
+
+    # --- passports -------------------------------------------------------
+
+    def add_passport(self, passport: Passport) -> None:
+        self._write(
+            """MATCH (v:Variant {id: $variant_id})
+            CREATE (p:Passport {id: $id, created_at: $created_at})-[:FOR]->(v)""",
+            **passport.model_dump(),
+        )
+
+    def passport(self, passport_id: str) -> Passport | None:
+        rows = self._read(
+            "MATCH (p:Passport {id: $id})-[:FOR]->(v:Variant) "
+            "RETURN p.id AS id, v.id AS variant_id, p.created_at AS created_at",
+            id=passport_id,
+        )
+        if not rows:
+            return None
+        return Passport(**{**rows[0], "created_at": rows[0]["created_at"].to_native()})
+
+    def passport_cases(self, passport_id: str) -> list[Case]:
+        return self._cases("MATCH (:Passport {id: $id})-[:HAS_JOB]->(c:Case)", id=passport_id)

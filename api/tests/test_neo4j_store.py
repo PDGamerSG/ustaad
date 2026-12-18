@@ -7,6 +7,7 @@ import pytest
 
 from ustaad.demo_cases import generate
 from ustaad.knowledge import load_seed
+from ustaad.models import Case, Passport
 from ustaad.store.memory import MemoryStore
 from ustaad.store.neo4j import Neo4jStore
 
@@ -52,3 +53,31 @@ def test_same_answers_as_the_memory_store(graph):
         return (c.id, c.fault_id, c.outcome, sorted(c.symptoms), sorted(c.dtcs))
 
     assert sorted(map(key, graph.cases_since(since))) == sorted(map(key, memory.cases_since(since)))
+
+
+def test_passports_match_the_memory_store(graph):
+    now = datetime.now(UTC)
+    passport = Passport(id="test-passport", variant_id="kwid-10", created_at=now)
+    memory = MemoryStore()
+    for store in (graph, memory):
+        assert store.passport(passport.id) is None
+        store.add_passport(passport)
+        store.add_cases(
+            [
+                Case(
+                    id=f"passport-job-{day}",
+                    variant_id="kwid-10",
+                    workshop_id="ws-tn-1",
+                    fault_id="battery_weak",
+                    outcome="fixed",
+                    minutes=20,
+                    closed_at=now - timedelta(days=day),
+                    odometer_km=10_000 - day,
+                    passport_id=passport.id,
+                )
+                for day in (1, 5)
+            ]
+        )
+    assert graph.passport(passport.id) == memory.passport(passport.id) == passport
+    assert graph.passport_cases(passport.id) == memory.passport_cases(passport.id)
+    assert [c.odometer_km for c in graph.passport_cases(passport.id)] == [9_995, 9_999]
