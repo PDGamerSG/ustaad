@@ -28,17 +28,18 @@ wheels = [
 
 [[package]]
 name = "elm327-emulator"
-version = "4.0.0"
+version = "3.0.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "lockfile", marker = "sys_platform != 'win32'" },
     { name = "obd" },
-    { name = "pyreadline3", marker = "python_full_version < '3.13' and sys_platform == 'win32'" },
-    { name = "pyserial" },
-    { name = "python-daemon", marker = "sys_platform != 'win32'" },
+    { name = "pyreadline3", marker = "sys_platform == 'win32'" },
+    { name = "python-daemon" },
     { name = "pyyaml" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/18/50/9d28f56cf3f26a836838c27b753d959acf0032fae2993a9ad9b5f107ed69/elm327_emulator-4.0.0.tar.gz", hash = "sha256:8da16f79ac0137d5a6dc73f164062868978c4774fefe0a2410f4512866e90123", size = 139872, upload-time = "2026-09-17T10:21:37.236Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/7b/85/223b83ee9529276a89f31a3b3ce179487718f64f8d70fad70b9009732122/elm327_emulator-3.0.3.tar.gz", hash = "sha256:c302d38119ec7656dee64f4a208a1de8959d1a35c19d8dbedd94621ffe8abb4f", size = 107528, upload-time = "2024-12-01T10:38:04.688Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/44/12/add9e8732478a47185d30c307f279d33d8bf8444680afe74484eae8c5c1a/ELM327_emulator-3.0.3-py3-none-any.whl", hash = "sha256:7143711f8338e5223d2a089c1b640b1b634861b517eed96b8a42a74adbf983c4", size = 83780, upload-time = "2024-12-01T10:37:57.126Z" },
+]
 
 [[package]]
 name = "flexcache"
@@ -524,7 +525,7 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "elm327-emulator", specifier = ">=4.0" },
+    { name = "elm327-emulator", specifier = "==3.0.3" },
     { name = "pytest", specifier = ">=8.3" },
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "ruff", specifier = ">=0.8" },
