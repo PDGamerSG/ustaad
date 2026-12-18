@@ -6,6 +6,8 @@ Built for RENNOVERSITY 2026-27. Student prototype, not a Renault product.
 
 - [Research](docs/research.md): the hackathon, past winners, Renault in India, partners, market
 - [Product plan](docs/product-plan.md): users, architecture, pilot, business model
+- [In the car](docs/in-car.md): signals, the bridge, driver rules, the way into a Renault
+- [Ideas](docs/ideas.md): what to build next, ranked, and what was left out
 
 ## Run it
 
@@ -24,6 +26,13 @@ cd api && uv run uvicorn ustaad.main:app --port 8000
 ```bash
 cd web && pnpm install && pnpm dev
 ```
+
+| Page | For |
+| --- | --- |
+| `/workshop` | the mechanic |
+| `/car` | the driver, on the dashboard display |
+| `/owner` | the car owner |
+| `/console` | the manufacturer |
 
 No keys are needed. Without them the app uses an in-memory graph, a built-in symptom matcher (English, Hindi, Tamil) and the browser's own speech.
 
@@ -55,11 +64,12 @@ Measure the engine on simulated cars:
 cd api && uv run python -m ustaad.evaluate
 ```
 
-On 3000 simulated cars: 89% right fault, 2% wrong, 9% sent to the hotline, 1.9 checks per car. The cars are simulated from the same graph, so this tests the logic and not accuracy on real cars.
+On 6000 simulated cars: 89% right fault, 2% wrong, 9% sent to the hotline. A mechanic does 1.87 checks per car, or 1.63 when the car sends its signals. The cars are simulated from the same graph, so this tests the logic and not accuracy on real cars.
 
 ## What is real and what is not
 
 - Fault codes follow the public OBD-II standard. Symptoms, checks and repair steps are general automotive knowledge, not Renault service data. They need a review by a qualified technician before anyone uses them on a car.
+- The limits for car signals are general engineering values. The bridge was tested with an OBD-II emulator and a KUKSA broker, not in a real car.
 - Job history in the console is synthetic. One cluster is planted to show how the radar works.
 - Prices are illustrative.
 - Hindi and Tamil text needs a review by a native speaker.
@@ -71,9 +81,11 @@ On 3000 simulated cars: 89% right fault, 2% wrong, 9% sent to the hotline, 1.9 c
 api/ustaad/knowledge   seed graph (YAML)
 api/ustaad/store       Neo4j and in-memory stores
 api/ustaad/engine.py   diagnosis
+api/ustaad/signals.py  car signals to evidence
 api/ustaad/insights.py emerging-fault radar
 api/ustaad/language.py understanding and translation
 api/ustaad/voice.py    speech
+bridge/                reads a car (OBD-II, KUKSA) for the in-car screen
 web/                   Next.js app
 ```
 
