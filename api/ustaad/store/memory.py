@@ -1,0 +1,60 @@
+"""In-memory store. Used for tests and for running without Neo4j."""
+
+from collections import Counter, defaultdict
+from datetime import datetime
+from threading import Lock
+
+from ustaad.knowledge import load_seed
+from ustaad.models import Case, Evidence, Knowledge
+
+
+def count_evidence(cases: list[Case]) -> Evidence:
+    variant_fault: dict[str, Counter] = defaultdict(Counter)
+    fault: Counter = Counter()
+    fault_symptom: dict[str, Counter] = defaultdict(Counter)
+    fault_dtc: dict[str, Counter] = defaultdict(Counter)
+    for c in cases:
+        if c.outcome != "fixed" or c.fault_id is None:
+            continue
+        variant_fault[c.variant_id][c.fault_id] += 1
+        fault[c.fault_id] += 1
+        fault_symptom[c.fault_id].update(set(c.symptoms))
+        fault_dtc[c.fault_id].update(set(c.dtcs))
+    return Evidence(
+        variant_fault=variant_fault,
+        fault=fault,
+        fault_symptom={f: n for f, n in fault_symptom.items() if n},
+        fault_dtc={f: n for f, n in fault_dtc.items() if n},
+    )
+
+
+class MemoryStore:
+    name = "memory"
+
+    def __init__(self, cases: list[Case] | None = None) -> None:
+        self._knowledge = load_seed()
+        self._cases = {c.id: c for c in cases or []}
+        self._evidence: Evidence | None = None
+        self._lock = Lock()
+
+    def knowledge(self) -> Knowledge:
+        return self._knowledge
+
+    def evidence(self) -> Evidence:
+        with self._lock:
+            if self._evidence is None:
+                self._evidence = count_evidence(list(self._cases.values()))
+            return self._evidence
+
+    def add_cases(self, cases: list[Case]) -> None:
+        with self._lock:
+            for c in cases:
+                self._cases.setdefault(c.id, c)
+            self._evidence = None
+
+    def cases_since(self, since: datetime) -> list[Case]:
+        with self._lock:
+            return [c for c in self._cases.values() if c.closed_at >= since]
+
+    def close(self) -> None:
+        pass
