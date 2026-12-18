@@ -475,7 +475,7 @@ def assess(body: AssessIn, store: StoreDep, language: LanguageDep) -> AssessOut:
         dtcs=dtcs,
         answers=car.answers,
         unknown_dtcs=unknown,
-        trip=[r.id for r in car.problems],
+        trip=car.matched,
     )
     if not (car.problems or codes or body.symptoms):
         return result
