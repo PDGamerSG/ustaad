@@ -13,6 +13,7 @@ export function JobCard({ catalog, diagnosis }: { catalog: Catalog; diagnosis?: 
   const t = useText();
   const { variantId, symptoms, dtcs, answers, stage, set, newJob } = useApp();
   const names = new Map(catalog.symptoms.map((s) => [s.id, s.name]));
+  const asks = new Map(catalog.checks.map((c) => [c.id, c.ask]));
   const reported = [...symptoms.map((s) => names.get(s) ?? s), ...dtcs];
   const rows = diagnosis?.candidates.slice(0, 4) ?? [];
 
@@ -69,7 +70,7 @@ export function JobCard({ catalog, diagnosis }: { catalog: Catalog; diagnosis?: 
             {answers.map((a) => (
               <li key={a.check_id} className="flex justify-between gap-4 py-2">
                 <span className="min-w-0">
-                  {a.ask}
+                  {asks.get(a.check_id) ?? a.ask}
                   {a.byCar && <span className="block text-sm text-dado">{t("byCar")}</span>}
                 </span>
                 <strong className="shrink-0">{a.result === "skip" ? "?" : t(a.result)}</strong>
