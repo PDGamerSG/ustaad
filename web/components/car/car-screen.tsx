@@ -90,7 +90,7 @@ function Screen() {
           {!moving && result?.alert && <Details result={result} />}
         </div>
         <div className="flex flex-col gap-4">
-          <MicButton onText={heard} className="min-h-24 text-xl" />
+          <MicButton onText={heard} className={cn("min-h-24 text-xl", alert?.severity === "soon" && "bg-white")} />
           {moving ? (
             <p className="px-2 text-lg text-white/75">{alert ? t("carDetailsLater") : ""}</p>
           ) : (
