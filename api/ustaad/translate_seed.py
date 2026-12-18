@@ -13,6 +13,7 @@ from ustaad.config import get_settings
 from ustaad.knowledge import load_seed, load_translations, translations_path
 from ustaad.language import LANGUAGES, Language
 from ustaad.models import Knowledge
+from ustaad.signals import load_book
 
 BATCH = 20
 
@@ -24,6 +25,8 @@ def collect(k: Knowledge, lang: str) -> list[str]:
         + [c.ask for c in k.checks.values()]
         + [s.text for s in k.safety.values()]
         + [f.name for f in k.faults.values()]
+        + [r.text for r in load_book().rules]
+        + [*load_book().actions.values(), load_book().code_stored]
     )
     texts = [t["en"] for t in by_language if lang not in t]
     texts += [c.how for c in k.checks.values()]

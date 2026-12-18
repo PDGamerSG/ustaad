@@ -226,6 +226,24 @@ symptoms:
       en: [limited power, reduced power, turtle mode, limp mode, power limited]
       hi: [लिमिटेड पावर, लिंप मोड]
       ta: [லிமிடெட் பவர், லிம்ப் மோட்]
+  - id: oil_light
+    name: { en: "Oil warning light is on", hi: "ऑयल वार्निंग लाइट जल रही है", ta: "ஆயில் வார்னிங் லைட் எரிகிறது" }
+    words:
+      en: [oil light, oil warning, oil pressure, red oil lamp]
+      hi: [ऑयल लाइट, ऑयल वार्निंग, तेल की लाइट, ऑयल प्रेशर]
+      ta: [ஆயில் லைட், ஆயில் வார்னிங், ஆயில் பிரஷர்]
+  - id: drove_through_water
+    name: { en: "Car went through deep water", hi: "गाड़ी गहरे पानी से निकली", ta: "வண்டி ஆழமான தண்ணீரில் சென்றது" }
+    words:
+      en: [deep water, flood, flooded, waterlogged, water entered, went through water, drove through water, stuck in water, pani mein]
+      hi: [गहरे पानी, पानी में, बाढ़, पानी घुस, पानी भर]
+      ta: [ஆழமான தண்ணீர், வெள்ளத்தில், தண்ணீர் புகு, தண்ணீரில்]
+  - id: tyre_warning
+    name: { en: "Tyre pressure warning is on", hi: "टायर प्रेशर की चेतावनी", ta: "டயர் பிரஷர் எச்சரிக்கை" }
+    words:
+      en: [tyre pressure, tire pressure, low tyre, flat tyre, puncture, tyre warning]
+      hi: [टायर प्रेशर, टायर में हवा, पंचर]
+      ta: [டயர் பிரஷர், டயரில் காற்று, பஞ்சர்]
 
 dtcs:
   - { code: P0087, name: Fuel rail pressure too low }
@@ -247,6 +265,7 @@ dtcs:
   - { code: P0441, name: Evaporative system incorrect purge flow }
   - { code: P0480, name: Cooling fan 1 control circuit }
   - { code: P0507, name: Idle speed higher than expected }
+  - { code: P0524, name: Engine oil pressure too low }
   - { code: P0562, name: System voltage low }
   - { code: P0615, name: Starter relay circuit }
   - { code: P0A0A, name: High voltage interlock circuit }
@@ -392,6 +411,18 @@ checks:
     minutes: 5
     ask: { en: "Check the battery coolant tank. Is the level low, or is the pump silent?", hi: "बैटरी कूलेंट टैंक देखिए। क्या लेवल कम है या पंप चुप है?", ta: "பேட்டரி கூலன்ட் டேங்க் பாருங்கள். அளவு குறைவா அல்லது பம்ப் ஓடவில்லையா?" }
     how: Look at the tank level from outside and command the pump from the scan tool.
+  - id: oil_below_min
+    minutes: 4
+    ask: { en: "Pull out the dipstick. Is the oil below the minimum mark?", hi: "डिपस्टिक निकालिए। क्या तेल मिनिमम निशान से नीचे है?", ta: "டிப்ஸ்டிக்கை எடுங்கள். ஆயில் மினிமம் குறிக்கு கீழே உள்ளதா?" }
+    how: Park on flat ground and wait five minutes after switching off. Wipe the stick, then read it.
+  - id: air_filter_wet
+    minutes: 6
+    ask: { en: "Do not start the engine. Open the air filter box. Is the filter wet, or is there water inside?", hi: "इंजन स्टार्ट मत कीजिए। एयर फ़िल्टर बॉक्स खोलिए। क्या फ़िल्टर गीला है या अंदर पानी है?", ta: "இன்ஜினை ஸ்டார்ட் செய்யாதீர்கள். ஏர் ஃபில்டர் பாக்ஸை திறங்கள். ஃபில்டர் ஈரமாக அல்லது உள்ளே தண்ணீர் உள்ளதா?" }
+    how: Water does not compress. One turn of the starter with water inside can bend the engine rods.
+  - id: tyre_under_pressure
+    minutes: 4
+    ask: { en: "Measure all tyres cold. Is one below the value on the door label?", hi: "ठंडे टायर में हवा नापिए। क्या कोई टायर दरवाज़े के लेबल वाले मान से कम है?", ta: "குளிர்ந்த டயர்களில் காற்றை அளவிடுங்கள். ஏதேனும் ஒன்று கதவு லேபிளில் உள்ள அளவை விட குறைவா?" }
+    how: Look for nails and cuts while you go around the car.
 
 # Shown before any high voltage procedure. All must be confirmed.
 hv_safety:
@@ -402,6 +433,9 @@ hv_safety:
   - { id: zero_volts, text: { en: "I measured zero volts at the test point", hi: "टेस्ट पॉइंट पर शून्य वोल्ट नापा है", ta: "டெஸ்ட் பாயிண்ட்டில் பூஜ்ஜிய வோல்ட் அளந்தேன்" } }
 
 parts:
+  - { id: engine_oil, name: Engine oil and filter, price: 3200 }
+  - { id: air_filter, name: Engine air filter, price: 650 }
+  - { id: tyre_repair_kit, name: Tyre plug and valve, price: 250 }
   - { id: spark_plug_set, name: Spark plug set, price: 1200 }
   - { id: ignition_coil, name: Ignition coil, price: 2400 }
   - { id: injector, name: Fuel injector, price: 3800, reman_price: 2100 }
