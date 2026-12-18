@@ -7,7 +7,7 @@ import pytest
 
 from ustaad.demo_cases import generate
 from ustaad.knowledge import load_seed
-from ustaad.models import Case, Passport
+from ustaad.models import Booking, Case, Passport
 from ustaad.store.memory import MemoryStore
 from ustaad.store.neo4j import Neo4jStore
 
@@ -83,3 +83,28 @@ def test_passports_match_the_memory_store(graph):
     assert graph.passport(passport.id) == memory.passport(passport.id) == passport
     assert graph.passport_cases(passport.id) == memory.passport_cases(passport.id)
     assert [c.odometer_km for c in graph.passport_cases(passport.id)] == [9_995, 9_999]
+
+
+def test_bookings_match_the_memory_store(graph):
+    now = datetime.now(UTC)
+    memory = MemoryStore()
+    for store in (graph, memory):
+        for i, workshop in enumerate(["ws-tn-1", "ws-tn-1", "ws-mh-1"]):
+            store.add_booking(
+                Booking(
+                    id=f"booking-{i}",
+                    code=f"AAA{i}",
+                    workshop_id=workshop,
+                    variant_id="kwid-10",
+                    symptoms=["overheating"],
+                    checks={"fan_runs": "yes"},
+                    created_at=now - timedelta(hours=i),
+                )
+            )
+        store.set_booking_status("booking-0", "part_ready")
+    since = now - timedelta(days=1)
+    assert graph.open_bookings("ws-tn-1", since) == memory.open_bookings("ws-tn-1", since)
+    assert [b.id for b in graph.open_bookings("ws-tn-1", since)] == ["booking-1", "booking-0"]
+    graph.set_booking_status("booking-1", "arrived")
+    assert len(graph.open_bookings("ws-tn-1", since)) == 1
+    assert graph.booking("nope") is None

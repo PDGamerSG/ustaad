@@ -5,7 +5,7 @@ from datetime import datetime
 from threading import Lock
 
 from ustaad.knowledge import load_seed
-from ustaad.models import Case, Evidence, Knowledge, Passport
+from ustaad.models import Booking, BookingStatus, Case, Evidence, Knowledge, Passport
 
 
 def count_evidence(cases: list[Case]) -> Evidence:
@@ -35,6 +35,7 @@ class MemoryStore:
         self._knowledge = load_seed()
         self._cases = {c.id: c for c in cases or []}
         self._passports: dict[str, Passport] = {}
+        self._bookings: dict[str, Booking] = {}
         self._evidence: Evidence | None = None
         self._lock = Lock()
 
@@ -67,6 +68,25 @@ class MemoryStore:
         with self._lock:
             cases = [c for c in self._cases.values() if c.passport_id == passport_id]
         return sorted(cases, key=lambda c: c.closed_at)
+
+    def add_booking(self, booking: Booking) -> None:
+        self._bookings[booking.id] = booking
+
+    def booking(self, booking_id: str) -> Booking | None:
+        return self._bookings.get(booking_id)
+
+    def open_bookings(self, workshop_id: str, since: datetime) -> list[Booking]:
+        found = [
+            b
+            for b in list(self._bookings.values())
+            if b.workshop_id == workshop_id and b.status != "arrived" and b.created_at >= since
+        ]
+        return sorted(found, key=lambda b: b.created_at)
+
+    def set_booking_status(self, booking_id: str, status: BookingStatus) -> None:
+        with self._lock:
+            booking = self._bookings[booking_id]
+            self._bookings[booking_id] = booking.model_copy(update={"status": status})
 
     def close(self) -> None:
         pass
