@@ -1,0 +1,505 @@
+"""HTTP API. Every request carries its full state, so any instance can answer it."""
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
+from typing import Annotated, Literal
+from uuid import uuid4
+
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import AfterValidator, BaseModel, Field
+
+from ustaad import insights
+from ustaad.config import get_settings
+from ustaad.engine import Diagnosis, Engine, Observations
+from ustaad.language import LANGUAGES, Language, Understanding
+from ustaad.models import Case, Fault, Knowledge, Outcome, Severity
+from ustaad.store.base import Store
+from ustaad.store.factory import open_store
+from ustaad.voice import Voice, VoiceError
+
+MAX_AUDIO_BYTES = 10 * 1024 * 1024
+LABOUR_PER_HOUR = 700  # illustrative, in rupees
+TRIAGE_MIN_PROBABILITY = 0.12
+SEVERITY_ORDER: list[Severity] = ["plan", "soon", "stop"]
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    settings = get_settings()
+    app.state.store = open_store(settings)
+    app.state.language = Language(settings)
+    app.state.voice = Voice(settings)
+    yield
+    app.state.store.close()
+
+
+app = FastAPI(title="Ustaad API", version="0.1.0", lifespan=lifespan)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[o.strip() for o in get_settings().cors_origins.split(",")],
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
+)
+
+
+def get_store(request: Request) -> Store:
+    return request.app.state.store
+
+
+def get_language(request: Request) -> Language:
+    return request.app.state.language
+
+
+def get_voice(request: Request) -> Voice:
+    return request.app.state.voice
+
+
+StoreDep = Annotated[Store, Depends(get_store)]
+LanguageDep = Annotated[Language, Depends(get_language)]
+VoiceDep = Annotated[Voice, Depends(get_voice)]
+
+
+def _known_language(lang: str) -> str:
+    if lang not in LANGUAGES:
+        raise ValueError(f"unknown language {lang}")
+    return lang
+
+
+Lang = Annotated[str, AfterValidator(_known_language)]
+
+
+def _require(ids: list[str], known: dict, what: str) -> None:
+    unknown = [i for i in ids if i not in known]
+    if unknown:
+        raise HTTPException(422, f"unknown {what}: {', '.join(unknown[:5])}")
+
+
+def _check_observations(k: Knowledge, o: Observations) -> None:
+    _require([o.variant_id], k.variants, "variant")
+    _require(o.symptoms, k.symptoms, "symptom")
+    _require(o.dtcs, k.dtcs, "fault code")
+    _require([a.check_id for a in o.answers], k.checks, "check")
+
+
+def _fault_of_variant(k: Knowledge, variant_id: str, fault_id: str) -> Fault:
+    _require([variant_id], k.variants, "variant")
+    _require([fault_id], k.faults, "fault")
+    fault = k.faults[fault_id]
+    if fault.applies not in k.variants[variant_id].tags:
+        raise HTTPException(422, "this fault does not occur in this variant")
+    return fault
+
+
+# --- catalog -----------------------------------------------------------------
+
+
+@app.get("/health")
+def health(store: StoreDep, language: LanguageDep, voice: VoiceDep) -> dict:
+    return {
+        "status": "ok",
+        "store": store.name,
+        "language_models": list(language.models),
+        "can_translate": language.can_translate,
+        "can_listen": voice.can_listen,
+        "can_speak": voice.can_speak,
+    }
+
+
+@app.get("/catalog")
+def catalog(store: StoreDep, language: LanguageDep, lang: Lang = "en") -> dict:
+    k = store.knowledge()
+    names = language.localise([s.name for s in k.symptoms.values()], lang)
+    symptom_names = dict(zip(k.symptoms, names, strict=True))
+    return {
+        "languages": [{"id": i, "name": n} for i, n in LANGUAGES.items()],
+        "variants": [
+            {
+                "id": v.id,
+                "model": v.model,
+                "name": v.name,
+                "planned": v.planned,
+                "symptoms": [s.id for s in k.symptoms_for(v.id)],
+            }
+            for v in k.variants.values()
+        ],
+        "symptoms": [{"id": i, "name": n} for i, n in symptom_names.items()],
+        "dtcs": [d.model_dump() for d in k.dtcs.values()],
+        "workshops": [w.model_dump() for w in k.workshops.values()],
+        "regions": [r.model_dump() for r in k.regions.values()],
+    }
+
+
+# --- diagnosis ---------------------------------------------------------------
+
+
+class UnderstandIn(BaseModel):
+    text: str = Field(min_length=1, max_length=2000)
+    variant_id: str
+
+
+@app.post("/understand")
+def understand(body: UnderstandIn, store: StoreDep, language: LanguageDep) -> Understanding:
+    k = store.knowledge()
+    _require([body.variant_id], k.variants, "variant")
+    return language.understand(body.text, k, body.variant_id)
+
+
+class DiagnoseIn(Observations):
+    lang: Lang = "en"
+
+
+class ReasonOut(BaseModel):
+    kind: Literal["symptom", "dtc", "check"]
+    id: str
+    label: str
+    supports: bool
+
+
+class CandidateOut(BaseModel):
+    fault_id: str
+    name: str
+    system: str
+    component: str
+    severity: Severity
+    hv: bool
+    probability: float
+    reasons: list[ReasonOut]
+
+
+class CheckOut(BaseModel):
+    id: str
+    ask: str
+    ask_en: str
+    how: str
+    how_en: str
+    minutes: int
+
+
+class DiagnoseOut(BaseModel):
+    status: Literal["need_symptom", "ask", "diagnosed", "handover"]
+    candidates: list[CandidateOut]
+    unknown_probability: float
+    next_check: CheckOut | None
+
+
+def _describe(k: Knowledge, language: Language, d: Diagnosis, lang: str) -> DiagnoseOut:
+    def label(kind: str, key: str):
+        if kind == "symptom":
+            return k.symptoms[key].name
+        if kind == "dtc":
+            return f"{key} {k.dtcs[key].name}"
+        return k.checks[key].ask
+
+    wanted = {("fault", c.fault_id): k.faults[c.fault_id].name for c in d.candidates}
+    wanted |= {(r.kind, r.id): label(r.kind, r.id) for c in d.candidates for r in c.reasons}
+    if d.next_check:
+        check = k.checks[d.next_check]
+        wanted |= {("ask", check.id): check.ask, ("how", check.id): check.how}
+    text = dict(zip(wanted, language.localise(list(wanted.values()), lang), strict=True))
+
+    return DiagnoseOut(
+        status=d.status,
+        unknown_probability=d.unknown_probability,
+        candidates=[
+            CandidateOut(
+                fault_id=c.fault_id,
+                name=text["fault", c.fault_id],
+                system=k.faults[c.fault_id].system,
+                component=k.faults[c.fault_id].component,
+                severity=k.faults[c.fault_id].severity,
+                hv=k.faults[c.fault_id].hv,
+                probability=c.probability,
+                reasons=[ReasonOut(**r.model_dump(), label=text[r.kind, r.id]) for r in c.reasons],
+            )
+            for c in d.candidates
+        ],
+        next_check=CheckOut(
+            id=check.id,
+            ask=text["ask", check.id],
+            ask_en=check.ask["en"],
+            how=text["how", check.id],
+            how_en=check.how,
+            minutes=check.minutes,
+        )
+        if d.next_check
+        else None,
+    )
+
+
+@app.post("/diagnose")
+def diagnose(body: DiagnoseIn, store: StoreDep, language: LanguageDep) -> DiagnoseOut:
+    k = store.knowledge()
+    _check_observations(k, body)
+    return _describe(k, language, Engine(k, store.evidence()).diagnose(body), body.lang)
+
+
+# --- repair ------------------------------------------------------------------
+
+
+class RepairIn(BaseModel):
+    variant_id: str
+    fault_id: str
+    lang: Lang = "en"
+    confirmed: list[str] = Field(default_factory=list, max_length=20)
+
+
+class SafetyOut(BaseModel):
+    id: str
+    text: str
+    text_en: str
+
+
+class StepOut(BaseModel):
+    text: str
+    text_en: str
+
+
+class PartOut(BaseModel):
+    id: str
+    name: str
+    price: int
+    reman_price: int | None
+
+
+class RepairOut(BaseModel):
+    locked: bool
+    safety: list[SafetyOut]
+    minutes: int | None = None
+    tools: list[str] = []
+    steps: list[StepOut] = []
+    parts: list[PartOut] = []
+
+
+@app.post("/repair")
+def repair(body: RepairIn, store: StoreDep, language: LanguageDep) -> RepairOut:
+    """Repair steps. High voltage steps stay locked until every safety item is confirmed."""
+    k = store.knowledge()
+    fault = _fault_of_variant(k, body.variant_id, body.fault_id)
+    safety = []
+    if fault.hv:
+        texts = language.localise([s.text for s in k.safety.values()], body.lang)
+        safety = [
+            SafetyOut(id=s.id, text=t, text_en=s.text["en"])
+            for s, t in zip(k.safety.values(), texts, strict=True)
+        ]
+        if not k.safety.keys() <= set(body.confirmed):
+            return RepairOut(locked=True, safety=safety)
+
+    steps = fault.repair.steps
+    return RepairOut(
+        locked=False,
+        safety=safety,
+        minutes=fault.repair.minutes,
+        tools=fault.repair.tools,
+        steps=[
+            StepOut(text=t, text_en=s)
+            for s, t in zip(steps, language.localise(list(steps), body.lang), strict=True)
+        ],
+        parts=[PartOut(**k.parts[p].model_dump()) for p in fault.repair.parts],
+    )
+
+
+# --- closing a job -----------------------------------------------------------
+
+
+class CaseIn(BaseModel):
+    variant_id: str
+    workshop_id: str
+    symptoms: list[str] = Field(default_factory=list, max_length=40)
+    dtcs: list[str] = Field(default_factory=list, max_length=40)
+    fault_id: str | None = None
+    outcome: Outcome
+    minutes: int = Field(ge=0, le=10_000)
+
+
+class CaseOut(BaseModel):
+    id: str
+    fixed_before: int
+    """Confirmed repairs of this fault on this variant, this job included."""
+
+
+@app.post("/cases", status_code=201)
+def close_case(body: CaseIn, store: StoreDep) -> CaseOut:
+    k = store.knowledge()
+    _require([body.variant_id], k.variants, "variant")
+    _require([body.workshop_id], k.workshops, "workshop")
+    _require(body.symptoms, k.symptoms, "symptom")
+    _require(body.dtcs, k.dtcs, "fault code")
+    if body.fault_id:
+        _fault_of_variant(k, body.variant_id, body.fault_id)
+    elif body.outcome != "handover":
+        raise HTTPException(422, "fault_id is needed unless the job goes to the hotline")
+    case = Case(id=str(uuid4()), closed_at=datetime.now(UTC), source="live", **body.model_dump())
+    store.add_cases([case])
+    count = store.evidence().variant_fault.get(body.variant_id, {}).get(body.fault_id or "", 0)
+    return CaseOut(id=case.id, fixed_before=count)
+
+
+# --- owner helpline ----------------------------------------------------------
+
+
+class TriageIn(BaseModel):
+    text: str = Field(min_length=1, max_length=2000)
+    variant_id: str
+    lang: Lang = "en"
+
+
+class CauseOut(BaseModel):
+    fault_id: str
+    name: str
+    explanation: str
+
+
+class TriageOut(BaseModel):
+    understood: bool
+    symptoms: list[str]
+    dtcs: list[str]
+    urgency: Severity | None = None
+    high_voltage: bool = False
+    causes: list[CauseOut] = []
+    cost_low: int | None = None
+    cost_high: int | None = None
+
+
+def repair_cost(k: Knowledge, fault: Fault) -> tuple[int, int]:
+    labour = fault.repair.minutes / 60 * LABOUR_PER_HOUR
+    parts = [k.parts[p] for p in fault.repair.parts]
+    low = labour + sum(p.reman_price or p.price for p in parts)
+    high = labour + sum(p.price for p in parts)
+    return round(low, -2), round(high, -2)
+
+
+@app.post("/triage")
+def triage(body: TriageIn, store: StoreDep, language: LanguageDep) -> TriageOut:
+    k = store.knowledge()
+    _require([body.variant_id], k.variants, "variant")
+    heard = language.understand(body.text, k, body.variant_id)
+    if not heard.symptoms and not heard.dtcs:
+        return TriageOut(understood=False, symptoms=[], dtcs=[])
+
+    d = Engine(k, store.evidence()).diagnose(
+        Observations(variant_id=body.variant_id, symptoms=heard.symptoms, dtcs=heard.dtcs)
+    )
+    likely = [c for c in d.candidates if c.probability >= TRIAGE_MIN_PROBABILITY][:3]
+    faults = [k.faults[c.fault_id] for c in likely or d.candidates[:1]]
+    texts = language.localise([f.name for f in faults] + [f.owner for f in faults], body.lang)
+    costs = [repair_cost(k, f) for f in faults]
+    return TriageOut(
+        understood=True,
+        symptoms=heard.symptoms,
+        dtcs=heard.dtcs,
+        # The worst likely cause decides. A wrong "safe to drive" is the costly mistake.
+        urgency=max((f.severity for f in faults), key=SEVERITY_ORDER.index, default="soon"),
+        high_voltage=any(f.hv for f in faults),
+        causes=[
+            CauseOut(fault_id=f.id, name=texts[i], explanation=texts[len(faults) + i])
+            for i, f in enumerate(faults)
+        ],
+        cost_low=min((c[0] for c in costs), default=None),
+        cost_high=max((c[1] for c in costs), default=None),
+    )
+
+
+# --- manufacturer console ----------------------------------------------------
+
+
+@app.get("/insights")
+def get_insights(store: StoreDep) -> dict:
+    k = store.knowledge()
+    now = datetime.now(UTC)
+    cases = store.cases_since(now - timedelta(days=insights.WINDOW_DAYS))
+    return {
+        "generated_at": now,
+        **insights.build(k, cases, now).model_dump(),
+        "names": {
+            "variants": {v.id: v.name for v in k.variants.values()},
+            "faults": {f.id: f.name["en"] for f in k.faults.values()},
+            "parts": {p.id: p.name for p in k.parts.values()},
+            "regions": {r.id: r.name for r in k.regions.values()},
+        },
+    }
+
+
+class Node(BaseModel):
+    id: str
+    kind: Literal["symptom", "dtc", "fault", "check", "part", "component"]
+    label: str
+
+
+class Edge(BaseModel):
+    source: str
+    target: str
+    weight: float | None = None
+
+
+class Graph(BaseModel):
+    nodes: list[Node]
+    edges: list[Edge]
+
+
+@app.get("/graph/{fault_id}")
+def graph(fault_id: str, store: StoreDep) -> Graph:
+    """The part of the knowledge graph around one fault."""
+    k = store.knowledge()
+    _require([fault_id], k.faults, "fault")
+    f = k.faults[fault_id]
+    nodes = [Node(id=f.id, kind="fault", label=f.name["en"])]
+    edges = []
+    for s, p in f.symptoms.items():
+        nodes.append(Node(id=f"symptom:{s}", kind="symptom", label=k.symptoms[s].name["en"]))
+        edges.append(Edge(source=f"symptom:{s}", target=f.id, weight=p))
+    for d, p in f.dtcs.items():
+        nodes.append(Node(id=f"dtc:{d}", kind="dtc", label=f"{d} {k.dtcs[d].name}"))
+        edges.append(Edge(source=f"dtc:{d}", target=f.id, weight=p))
+    for c, p in f.checks.items():
+        if p >= 0.5:
+            nodes.append(Node(id=f"check:{c}", kind="check", label=k.checks[c].ask["en"]))
+            edges.append(Edge(source=f.id, target=f"check:{c}", weight=p))
+    nodes.append(Node(id="component", kind="component", label=f"{f.system}: {f.component}"))
+    edges.append(Edge(source=f.id, target="component"))
+    for part in f.repair.parts:
+        nodes.append(Node(id=f"part:{part}", kind="part", label=k.parts[part].name))
+        edges.append(Edge(source=f.id, target=f"part:{part}"))
+    return Graph(nodes=nodes, edges=edges)
+
+
+# --- voice -------------------------------------------------------------------
+
+
+@app.post("/voice/transcribe")
+def transcribe(
+    voice: VoiceDep,
+    audio: Annotated[UploadFile, File()],
+    lang: Annotated[Lang, Form()] = "en",
+) -> dict:
+    if not voice.can_listen:
+        raise HTTPException(503, "no speech provider is configured")
+    content = audio.file.read(MAX_AUDIO_BYTES + 1)
+    if len(content) > MAX_AUDIO_BYTES:
+        raise HTTPException(413, "audio is larger than 10 MB")
+    if not content:
+        raise HTTPException(422, "audio is empty")
+    # Browsers send "audio/webm;codecs=opus". Providers expect the plain type.
+    mime = (audio.content_type or "audio/webm").split(";")[0]
+    try:
+        text, provider = voice.transcribe(content, audio.filename or "speech.webm", mime, lang)
+    except VoiceError as error:
+        raise HTTPException(502, str(error)) from error
+    return {"text": text, "provider": provider}
+
+
+class SpeakIn(BaseModel):
+    text: str = Field(min_length=1, max_length=2500)
+    lang: Lang = "en"
+
+
+@app.post("/voice/speak")
+def speak(body: SpeakIn, voice: VoiceDep) -> dict:
+    if not voice.can_speak:
+        raise HTTPException(503, "no speech provider is configured")
+    try:
+        return {"audio": voice.speak(body.text, body.lang), "mime": "audio/wav"}
+    except VoiceError as error:
+        raise HTTPException(502, str(error)) from error
