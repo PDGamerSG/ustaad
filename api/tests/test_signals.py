@@ -141,3 +141,13 @@ def test_healthy_car_and_unknown_codes(client):  # noqa: F811
 def test_spoken_symptom_is_judged_with_the_signals(client):  # noqa: F811
     r = post(client, variant_id="kwid-10", samples=drive(), symptoms=["drove_through_water"])
     assert r["alert"]["severity"] == "stop"
+
+
+def test_a_problem_from_the_trip_is_still_there_at_the_stop(client):  # noqa: F811
+    pull = drive(values={THROTTLE: 95, RPM: 3200, MAP: 98})
+    moving = post(client, variant_id="kiger-10t", samples=pull)
+    assert moving["trip"] == ["boost_low"]
+    stopped = drive(values={SPEED: 0, THROTTLE: 0, RPM: 800, MAP: 35})
+    assert post(client, variant_id="kiger-10t", samples=stopped)["alert"] is None
+    parked = post(client, variant_id="kiger-10t", samples=stopped, trip=[*moving["trip"], "bogus"])
+    assert parked["alert"] and parked["causes"] and parked["trip"] == ["boost_low"]

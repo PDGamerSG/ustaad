@@ -39,6 +39,26 @@ jobs:
           TEST_NEO4J_URI: bolt://localhost:7687
           TEST_NEO4J_PASSWORD: test-password-123
 
+  bridge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: bridge
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+      - name: Start a KUKSA data broker
+        run: |
+          curl -fsSLo /tmp/vss.json https://github.com/COVESA/vehicle_signal_specification/releases/download/v6.1/vss.json
+          docker run -d -p 55556:55555 -v /tmp/vss.json:/vss.json:ro ghcr.io/eclipse-kuksa/kuksa-databroker:latest --insecure --vss /vss.json
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pytest -q
+        env:
+          TEST_KUKSA_PORT: "55556"
+
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 10
