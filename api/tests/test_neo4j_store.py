@@ -31,6 +31,13 @@ def test_knowledge_round_trip(graph):
     assert read.workshops == seed.workshops
 
 
+def test_a_changed_seed_is_noticed(graph):
+    seed = load_seed()
+    assert graph.has_seed(seed)
+    seed.faults["brake_disc_warped"].rate = 99
+    assert not graph.has_seed(seed)
+
+
 def test_same_answers_as_the_memory_store(graph):
     now = datetime.now(UTC)
     cases = generate(graph.knowledge(), now)[-200:]
