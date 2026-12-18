@@ -25,6 +25,10 @@ class Settings(BaseSettings):
     sarvam_api_key: str = ""
     gnani_api_key: str = ""
 
+    # Sign-in codes by workshop id, as JSON. Without them the demo code works everywhere.
+    workshop_codes: dict[str, str] = {}
+    secret_key: str = ""
+
     # Synthetic case history, so the console has something to show.
     demo_cases: bool = True
 
