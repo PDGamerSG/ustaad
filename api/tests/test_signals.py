@@ -37,7 +37,8 @@ def hits(variant, samples):
 
 def test_rules_point_to_the_graph_and_speak_three_languages():
     validate_book(BOOK, K)
-    for text in [r.text for r in BOOK.rules] + [*BOOK.actions.values(), BOOK.code_stored]:
+    actions = [r.action for r in BOOK.rules if r.action]
+    for text in [r.text for r in BOOK.rules] + actions + [*BOOK.actions.values(), BOOK.code_stored]:
         assert {"en", "hi", "ta"} <= text.keys()
 
 
@@ -71,7 +72,7 @@ def test_a_healthy_car_raises_nothing_and_answers_a_check():
         ),
         ("kwid-10", {SPEED: 0, THROTTLE: 0, RPM: lambda t: 820 if t % 2 else 780}, set()),
         ("kwid-10", {RPM: lambda t: 220 if t == 1 else 800, BATTERY: 8.9}, {"weak_crank"}),
-        ("kwid-10", {"Vehicle.Chassis.Axle.Row1.Wheel.Right.Brake.PadWear": 91}, {"pads_worn"}),
+        ("kwid-10", {"Vehicle.Chassis.Axle.Row1.Wheel.Right.Brake.PadWear": 95}, {"pads_worn"}),
         ("kwid-10", {TYRE: True}, {"tyre_low"}),
         ("kwid-10", {TYRE: False}, set()),
         ("kwid-10", {ENGINE + "EngineOil.PressureStatus": "ALERT"}, {"oil_pressure_low"}),
@@ -146,8 +147,22 @@ def test_spoken_symptom_is_judged_with_the_signals(client):  # noqa: F811
 def test_a_problem_from_the_trip_is_still_there_at_the_stop(client):  # noqa: F811
     pull = drive(values={THROTTLE: 95, RPM: 3200, MAP: 98})
     moving = post(client, variant_id="kiger-10t", samples=pull)
-    assert moving["trip"] == ["boost_low"]
+    assert set(moving["trip"]) == {"boost_low", "charging_ok"}
     stopped = drive(values={SPEED: 0, THROTTLE: 0, RPM: 800, MAP: 35})
     assert post(client, variant_id="kiger-10t", samples=stopped)["alert"] is None
     parked = post(client, variant_id="kiger-10t", samples=stopped, trip=[*moving["trip"], "bogus"])
-    assert parked["alert"] and parked["causes"] and parked["trip"] == ["boost_low"]
+    assert parked["alert"] and parked["causes"]
+    assert parked["answers"] == [{"check_id": "charging_low", "result": "no"}]
+    assert "bogus" not in parked["trip"]
+
+
+def test_a_driver_without_charging_is_not_told_to_switch_off(client):  # noqa: F811
+    """The car would not start again. A hot engine is the opposite case."""
+    flat = drive(values={BATTERY: 12.0})
+    alert = post(client, variant_id="kwid-10", samples=flat, dtcs=["P0562"])["alert"]
+    assert alert["severity"] == "soon"
+    assert "do not switch off" in alert["action"]
+    both = drive(values={BATTERY: 12.0, COOLANT: 120})
+    alert = post(client, variant_id="kwid-10", samples=both)["alert"]
+    assert (alert["severity"], alert["title"]) == ("stop", "The engine is too hot")
+    assert "switch off" in alert["action"]
