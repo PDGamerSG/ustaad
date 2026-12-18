@@ -1,0 +1,791 @@
+# Fault modes and their links to symptoms, fault codes, checks and repairs.
+#
+# symptoms / dtcs / checks: probability of seeing the symptom, the code or a
+# "yes" answer when this fault is the real one.
+# applies: vehicle tag (see variants in catalog.yaml).
+# severity: stop = do not drive, soon = repair within days, plan = next service.
+# rate: relative frequency before any field data is learned.
+
+faults:
+  # --- petrol engine -------------------------------------------------------
+  - id: spark_plug_worn
+    name: { en: "Worn spark plugs", hi: "घिसे हुए स्पार्क प्लग", ta: "தேய்ந்த ஸ்பார்க் ப்ளக்குகள்" }
+    owner: The parts that light the petrol are worn out, so the engine misses a beat.
+    system: Engine
+    component: Spark plugs
+    applies: petrol
+    severity: soon
+    rate: 9
+    symptoms: { jerk_acceleration: 0.75, rough_idle: 0.5, low_power: 0.45, poor_mileage: 0.5, check_engine_light: 0.45, crank_no_start: 0.25 }
+    dtcs: { P0300: 0.45, P0301: 0.15, P0302: 0.15, P0303: 0.15 }
+    checks: { plug_worn_look: 0.92, coil_swap_moves: 0.05 }
+    repair:
+      minutes: 35
+      parts: [spark_plug_set]
+      tools: [Spark plug socket, Torque wrench, Compressed air]
+      steps:
+        - Let the engine cool. Switch off the ignition.
+        - Unplug and remove the ignition coils. Keep their order.
+        - Blow dust out of the plug wells so nothing falls into the cylinders.
+        - Remove the old plugs. Keep them in cylinder order and note their colour.
+        - Start the new plugs by hand, then tighten to the service torque.
+        - Refit the coils. Clear the codes and test drive under load.
+
+  - id: ignition_coil_failed
+    name: { en: "Failed ignition coil", hi: "खराब इग्निशन कॉइल", ta: "பழுதான இக்னிஷன் காயில்" }
+    owner: The part that makes the spark for one cylinder has failed, so the engine runs on fewer cylinders.
+    system: Engine
+    component: Ignition coil
+    applies: petrol
+    severity: soon
+    rate: 7
+    symptoms: { jerk_acceleration: 0.85, rough_idle: 0.75, low_power: 0.6, check_engine_light: 0.85, poor_mileage: 0.35 }
+    dtcs: { P0300: 0.2, P0301: 0.33, P0302: 0.33, P0303: 0.33, P0351: 0.35, P0352: 0.35 }
+    checks: { coil_swap_moves: 0.95, plug_worn_look: 0.15 }
+    repair:
+      minutes: 20
+      parts: [ignition_coil]
+      tools: [Socket set, Scan tool]
+      steps:
+        - Switch off the ignition.
+        - Unplug the faulty coil. Check the connector pins for corrosion.
+        - Remove the coil bolt and pull the coil straight up.
+        - Check the spark plug below it for oil or cracks.
+        - Fit the new coil and tighten the bolt to the service torque.
+        - Clear the codes. Run the engine and confirm that no misfire returns.
+
+  - id: injector_clogged
+    name: { en: "Clogged fuel injector", hi: "जाम फ्यूल इंजेक्टर", ta: "அடைத்த ஃப்யூயல் இன்ஜெக்டர்" }
+    owner: One of the parts that sprays petrol into the engine is partly blocked.
+    system: Fuel
+    component: Fuel injector
+    applies: petrol
+    severity: soon
+    rate: 4
+    symptoms: { jerk_acceleration: 0.6, rough_idle: 0.65, low_power: 0.5, poor_mileage: 0.45, check_engine_light: 0.5, crank_no_start: 0.2 }
+    dtcs: { P0171: 0.4, P0300: 0.25, P0301: 0.15, P0302: 0.15, P0303: 0.15 }
+    checks: { injector_balance_low: 0.9, coil_swap_moves: 0.04, plug_worn_look: 0.15 }
+    repair:
+      minutes: 75
+      parts: [injector]
+      tools: [Fuel pressure gauge, Injector cleaning kit, New seals]
+      steps:
+        - Release the fuel pressure using the scan tool or the pump fuse method.
+        - Disconnect the battery. Keep a fire extinguisher close.
+        - Remove the fuel rail and the weak injector.
+        - Clean the injector on the bench. Replace it if the spray pattern stays poor.
+        - Fit new seals and lightly oil them before assembly.
+        - Build up pressure, check for leaks, then repeat the balance test.
+
+  - id: fuel_pump_weak
+    name: { en: "Weak fuel pump or blocked filter", hi: "कमज़ोर फ्यूल पंप या जाम फ़िल्टर", ta: "பலவீனமான ஃப்யூயல் பம்ப் அல்லது அடைத்த ஃபில்டர்" }
+    owner: The engine is not getting enough petrol because the pump is weak or the filter is blocked.
+    system: Fuel
+    component: Fuel pump
+    applies: petrol
+    severity: soon
+    rate: 4
+    symptoms: { low_power: 0.7, crank_no_start: 0.65, jerk_acceleration: 0.55, check_engine_light: 0.4 }
+    dtcs: { P0087: 0.6, P0171: 0.35 }
+    checks: { fuel_pressure_low: 0.94, injector_balance_low: 0.1 }
+    repair:
+      minutes: 70
+      parts: [fuel_pump]
+      tools: [Fuel pressure gauge, Pump ring tool, Fire extinguisher]
+      steps:
+        - Work in fresh air with no flame or sparks nearby.
+        - Release the fuel pressure and disconnect the battery.
+        - Open the pump access cover and clean the area.
+        - Check voltage at the pump connector first. A wiring fault looks the same.
+        - Replace the pump module and its seal.
+        - Build up pressure and check for leaks. Confirm that the pressure is in specification.
+
+  - id: throttle_dirty
+    name: { en: "Dirty throttle body", hi: "गंदी थ्रॉटल बॉडी", ta: "அழுக்கான த்ராட்டில் பாடி" }
+    owner: Carbon has collected where air enters the engine, so it does not idle smoothly.
+    system: Air intake
+    component: Throttle body
+    applies: petrol
+    severity: plan
+    rate: 7
+    symptoms: { rough_idle: 0.85, jerk_acceleration: 0.25, crank_no_start: 0.15, check_engine_light: 0.25 }
+    dtcs: { P0507: 0.4 }
+    checks: { carbon_throttle: 0.93, spray_rpm_change: 0.08 }
+    repair:
+      minutes: 30
+      parts: [throttle_gasket]
+      tools: [Throttle cleaner, Soft cloth, Scan tool]
+      steps:
+        - Switch off the ignition and remove the intake pipe.
+        - Unplug and remove the throttle body.
+        - Spray cleaner on a cloth and wipe the plate and bore. Do not soak the motor.
+        - Fit a new gasket and refit the throttle body.
+        - Run the throttle adaptation with the scan tool.
+        - Let the engine idle for five minutes and check that the idle is steady.
+
+  - id: vacuum_leak
+    name: { en: "Air leak in the intake", hi: "इनटेक में हवा का लीक", ta: "இன்டேக்கில் காற்று கசிவு" }
+    owner: Extra air is leaking into the engine through a cracked hose.
+    system: Air intake
+    component: Vacuum hoses
+    applies: petrol
+    severity: soon
+    rate: 4
+    symptoms: { rough_idle: 0.8, whistle: 0.45, check_engine_light: 0.55, low_power: 0.25 }
+    dtcs: { P0171: 0.65, P0507: 0.35, P0300: 0.15 }
+    checks: { spray_rpm_change: 0.92, carbon_throttle: 0.2, boost_hose_oil: 0.05 }
+    repair:
+      minutes: 35
+      parts: [vacuum_hose]
+      tools: [Throttle cleaner, Smoke tester if available, Clamp pliers]
+      steps:
+        - Find the exact leak with spray or smoke.
+        - Let the engine cool and switch off the ignition.
+        - Replace the cracked hose or seal. Do not repair it with tape.
+        - Check nearby hoses for the same cracking.
+        - Clear the codes and check that the fuel trim returns to normal.
+
+  - id: o2_sensor_failed
+    name: { en: "Failed oxygen sensor", hi: "खराब ऑक्सीजन सेंसर", ta: "பழுதான ஆக்சிஜன் சென்சார்" }
+    owner: A sensor in the exhaust has failed, so the engine uses more petrol than it needs.
+    system: Exhaust
+    component: Front oxygen sensor
+    applies: petrol
+    severity: plan
+    rate: 4
+    symptoms: { check_engine_light: 0.9, poor_mileage: 0.7, black_smoke: 0.35, rough_idle: 0.2 }
+    dtcs: { P0133: 0.55, P0135: 0.5, P0172: 0.25 }
+    checks: { o2_flat: 0.93, purge_flow_idle: 0.04 }
+    repair:
+      minutes: 30
+      parts: [o2_sensor]
+      tools: [Oxygen sensor socket, Penetrating oil, Scan tool]
+      steps:
+        - Check the sensor wiring for burns or cuts first.
+        - Let the exhaust cool. Apply penetrating oil and wait.
+        - Remove the sensor with the correct socket.
+        - Fit the new sensor. Keep grease away from the tip.
+        - Clear the codes and check that the live signal switches quickly.
+
+  - id: purge_valve_stuck
+    name: { en: "Purge valve stuck open", hi: "पर्ज वाल्व खुला अटका", ta: "பர்ஜ் வால்வ் திறந்தே சிக்கியுள்ளது" }
+    owner: A small valve that handles petrol vapour is stuck, which can cause a petrol smell and hard starts.
+    system: Fuel
+    component: Purge valve
+    applies: petrol
+    severity: soon
+    rate: 2
+    symptoms: { fuel_smell: 0.7, crank_no_start: 0.45, rough_idle: 0.45, check_engine_light: 0.6 }
+    dtcs: { P0441: 0.7, P0172: 0.3 }
+    checks: { purge_flow_idle: 0.94, carbon_throttle: 0.15 }
+    repair:
+      minutes: 20
+      parts: [purge_valve]
+      tools: [Hose pliers, Scan tool]
+      steps:
+        - Check first that no fuel line is leaking. A fuel leak is a fire risk.
+        - Switch off the ignition and unplug the purge valve.
+        - Mark the hoses, then remove the valve.
+        - Fit the new valve in the same flow direction.
+        - Clear the codes. Check that there is no suction at warm idle.
+
+  # --- turbo petrol --------------------------------------------------------
+  - id: boost_hose_leak
+    name: { en: "Leaking turbo hose", hi: "टर्बो होज़ में लीक", ta: "டர்போ ஹோஸில் கசிவு" }
+    owner: A hose that carries pressurised air to the engine is leaking, so the car feels weak.
+    system: Turbo
+    component: Boost hose
+    applies: turbo
+    severity: soon
+    rate: 5
+    symptoms: { low_power: 0.9, whistle: 0.8, jerk_acceleration: 0.25, check_engine_light: 0.6, black_smoke: 0.2 }
+    dtcs: { P0299: 0.75, P0171: 0.15 }
+    checks: { boost_hose_oil: 0.93, wastegate_moves: 0.04, turbo_shaft_play: 0.05, spray_rpm_change: 0.1 }
+    repair:
+      minutes: 40
+      parts: [boost_hose]
+      tools: [Clamp pliers, Torch, Pressure tester if available]
+      steps:
+        - Let the turbo area cool fully.
+        - Loosen the clamps and remove the hose.
+        - Clean oil from both pipe ends. An oily joint will slip again.
+        - Fit the new hose with new clamps. Line up the marks.
+        - Pressure test the system or listen for a leak under load.
+        - Clear the codes and confirm boost pressure on a road test.
+
+  - id: wastegate_stuck
+    name: { en: "Stuck turbo wastegate", hi: "अटका हुआ टर्बो वेस्टगेट", ta: "சிக்கிய டர்போ வேஸ்ட்கேட்" }
+    owner: The valve that controls turbo pressure is stuck.
+    system: Turbo
+    component: Wastegate actuator
+    applies: turbo
+    severity: soon
+    rate: 2
+    symptoms: { low_power: 0.85, check_engine_light: 0.8, jerk_acceleration: 0.35 }
+    dtcs: { P0299: 0.55, P0234: 0.45 }
+    checks: { wastegate_moves: 0.94, boost_hose_oil: 0.08, turbo_shaft_play: 0.08 }
+    repair:
+      minutes: 90
+      parts: [wastegate_actuator]
+      tools: [Scan tool, Penetrating oil, Socket set]
+      steps:
+        - Let the turbo cool fully.
+        - Check the actuator wiring and connector first.
+        - Free the lever with penetrating oil. Check that it moves by hand.
+        - Replace the actuator if the motor does not respond.
+        - Run the actuator learning routine with the scan tool.
+        - Road test and compare requested boost with actual boost.
+
+  - id: turbo_seal_worn
+    name: { en: "Worn turbocharger", hi: "घिसा हुआ टर्बोचार्जर", ta: "தேய்ந்த டர்போசார்ஜர்" }
+    owner: The turbo is worn and lets engine oil through. Driving further can damage the engine.
+    system: Turbo
+    component: Turbocharger
+    applies: turbo
+    severity: stop
+    rate: 1.5
+    symptoms: { blue_smoke: 0.85, low_power: 0.65, whistle: 0.4, check_engine_light: 0.4 }
+    dtcs: { P0299: 0.45 }
+    checks: { turbo_shaft_play: 0.95, boost_hose_oil: 0.4, wastegate_moves: 0.1 }
+    repair:
+      minutes: 240
+      parts: [turbocharger]
+      tools: [Socket set, Torque wrench, New gaskets and oil]
+      steps:
+        - Find the cause first. Check the oil supply pipe, oil level and oil change history.
+        - Let the engine cool. Drain the oil and coolant.
+        - Remove the turbo. Clean oil and metal pieces from the hoses and intercooler.
+        - Replace the oil supply pipe and all gaskets.
+        - Fill the new turbo with clean oil before fitting it.
+        - Crank without starting until oil pressure builds, then idle for five minutes.
+
+  # --- cooling -------------------------------------------------------------
+  - id: thermostat_stuck
+    name: { en: "Stuck thermostat", hi: "अटका हुआ थर्मोस्टेट", ta: "சிக்கிய தெர்மோஸ்டாட்" }
+    owner: A valve that controls engine cooling is stuck, so the engine gets too hot.
+    system: Cooling
+    component: Thermostat
+    applies: petrol
+    severity: stop
+    rate: 4
+    symptoms: { overheating: 0.85, check_engine_light: 0.4, poor_mileage: 0.25 }
+    dtcs: { P0128: 0.35, P0217: 0.5 }
+    checks: { lower_hose_cold: 0.93, fan_runs: 0.06, pump_weep: 0.05, milky_oil: 0.03 }
+    repair:
+      minutes: 60
+      parts: [thermostat]
+      tools: [Coolant tray, Infrared thermometer, Scan tool]
+      steps:
+        - Wait until the engine is cold. Hot coolant causes serious burns.
+        - Drain coolant to below the thermostat level.
+        - Remove the housing and the old thermostat. Clean the seal face.
+        - Fit the new thermostat in the same direction, with a new seal.
+        - Refill with the correct coolant and bleed the air.
+        - Run until the fan starts. Check that both hoses are hot and nothing leaks.
+
+  - id: radiator_fan_failed
+    name: { en: "Radiator fan not working", hi: "रेडिएटर फैन बंद", ta: "ரேடியேட்டர் ஃபேன் வேலை செய்யவில்லை" }
+    owner: The cooling fan is not running, so the engine gets hot in traffic and the AC is weak.
+    system: Cooling
+    component: Radiator fan
+    applies: petrol
+    severity: stop
+    rate: 4
+    symptoms: { overheating: 0.85, ac_not_cooling: 0.5, check_engine_light: 0.35 }
+    dtcs: { P0480: 0.6, P0217: 0.35 }
+    checks: { fan_runs: 0.95, lower_hose_cold: 0.08, pump_weep: 0.05, milky_oil: 0.03 }
+    repair:
+      minutes: 55
+      parts: [radiator_fan]
+      tools: [Multimeter, Socket set]
+      steps:
+        - Check the fan fuse and relay first. They cost far less than the motor.
+        - Disconnect the battery before you touch the fan.
+        - Feed the motor 12 V directly. If it does not turn, replace it.
+        - If it turns, check the relay output and wiring.
+        - Refit and switch the AC on. Confirm that the fan runs at both speeds.
+
+  - id: water_pump_leak
+    name: { en: "Leaking water pump", hi: "वॉटर पंप में लीक", ta: "வாட்டர் பம்ப் கசிவு" }
+    owner: The pump that moves coolant is leaking.
+    system: Cooling
+    component: Water pump
+    applies: petrol
+    severity: stop
+    rate: 3
+    symptoms: { coolant_loss: 0.9, overheating: 0.65 }
+    dtcs: { P0217: 0.3 }
+    checks: { pump_weep: 0.94, milky_oil: 0.04, lower_hose_cold: 0.12, fan_runs: 0.05 }
+    repair:
+      minutes: 150
+      parts: [water_pump]
+      tools: [Coolant pressure tester, Belt tool, Torque wrench]
+      steps:
+        - Wait until the engine is cold, then drain the coolant.
+        - Remove the belt and check it for coolant damage.
+        - Remove the pump. Clean the mounting face fully.
+        - Fit the new pump with a new seal and tighten in a cross pattern.
+        - Refill, bleed the air and pressure test for ten minutes.
+        - Run to full temperature and check for leaks again.
+
+  - id: head_gasket_failed
+    name: { en: "Failed head gasket", hi: "खराब हेड गैसकेट", ta: "பழுதான ஹெட் கேஸ்கெட்" }
+    owner: A main engine seal has failed. Do not drive, because the engine can be damaged.
+    system: Engine
+    component: Head gasket
+    applies: petrol
+    severity: stop
+    rate: 1
+    symptoms: { white_smoke: 0.85, coolant_loss: 0.85, overheating: 0.8, rough_idle: 0.35, low_power: 0.35 }
+    dtcs: { P0217: 0.4, P0300: 0.25 }
+    checks: { milky_oil: 0.9, pump_weep: 0.05, lower_hose_cold: 0.1, fan_runs: 0.05 }
+    repair:
+      minutes: 480
+      parts: [head_gasket_kit]
+      tools: [Compression tester, Straight edge, Angle torque wrench]
+      steps:
+        - Confirm with a compression or leak-down test before you open the engine.
+        - Find what caused the overheating. The new gasket will fail if it is not fixed.
+        - Drain the fluids and remove the cylinder head in the service order.
+        - Measure the head for warping. Send it for machining if it is over the limit.
+        - Fit the new gasket and new head bolts. Follow the torque and angle sequence.
+        - Change the oil and filter. Refill, bleed and check compression again.
+
+  # --- 12 V electrical -----------------------------------------------------
+  - id: battery_weak
+    name: { en: "Weak 12 V battery", hi: "कमज़ोर 12 V बैटरी", ta: "பலவீனமான 12 V பேட்டரி" }
+    owner: The normal car battery is old and cannot hold enough charge.
+    system: Electrical
+    component: 12 V battery
+    applies: all
+    severity: soon
+    rate: 9
+    symptoms: { no_crank: 0.85, dim_lights: 0.6, battery_light: 0.15, ev_not_ready: 0.45 }
+    dtcs: { P0562: 0.45 }
+    checks: { battery_load_fail: 0.95, charging_low: 0.12, starter_click: 0.15 }
+    repair:
+      minutes: 20
+      parts: [battery_12v]
+      tools: [Battery tester, Spanner set, Memory saver]
+      steps:
+        - Test the charging system too. A weak alternator will kill a new battery.
+        - Switch everything off. Remove the negative cable first.
+        - Clean the tray and terminals.
+        - Fit a battery of the correct size and type. Connect the positive cable first.
+        - Reset the battery monitor and clock if the car has them.
+
+  - id: alternator_failed
+    name: { en: "Alternator not charging", hi: "अल्टरनेटर चार्ज नहीं कर रहा", ta: "ஆல்டர்னேட்டர் சார்ஜ் செய்யவில்லை" }
+    owner: The part that charges the battery while driving has failed. The car can stop on the road.
+    system: Electrical
+    component: Alternator
+    applies: petrol
+    severity: stop
+    rate: 3
+    symptoms: { battery_light: 0.92, dim_lights: 0.65, no_crank: 0.45 }
+    dtcs: { P0562: 0.7 }
+    checks: { charging_low: 0.95, battery_load_fail: 0.4, starter_click: 0.05 }
+    repair:
+      minutes: 80
+      parts: [alternator]
+      tools: [Multimeter, Belt tool, Socket set]
+      steps:
+        - Check the belt, its tension and the main charging fuse first.
+        - Disconnect the battery.
+        - Remove the belt and the alternator connections.
+        - Fit the replacement and refit the belt on the correct path.
+        - Start the engine. Check for more than 13.5 V with the lights and blower on.
+
+  - id: starter_failed
+    name: { en: "Failed starter motor", hi: "खराब स्टार्टर मोटर", ta: "பழுதான ஸ்டார்ட்டர் மோட்டார்" }
+    owner: The small motor that starts the engine has failed.
+    system: Electrical
+    component: Starter motor
+    applies: petrol
+    severity: soon
+    rate: 3
+    symptoms: { no_crank: 0.95 }
+    dtcs: { P0615: 0.4 }
+    checks: { starter_click: 0.85, battery_load_fail: 0.06, charging_low: 0.05 }
+    repair:
+      minutes: 70
+      parts: [starter_motor]
+      tools: [Multimeter, Socket set]
+      steps:
+        - Check battery health and the engine earth cable first.
+        - Disconnect the battery. The starter cable is always live.
+        - Remove the starter. Check the flywheel teeth through the opening.
+        - Fit the replacement and clean the earth point.
+        - Start the engine five times to confirm the repair.
+
+  # --- air conditioning ----------------------------------------------------
+  - id: ac_gas_low
+    name: { en: "AC gas leak", hi: "एसी गैस लीक", ta: "ஏசி கேஸ் கசிவு" }
+    owner: The cooling gas in the AC has leaked out.
+    system: Air conditioning
+    component: Refrigerant circuit
+    applies: all
+    severity: plan
+    rate: 7
+    symptoms: { ac_not_cooling: 0.95 }
+    dtcs: {}
+    checks: { ac_pressure_low: 0.94, cabin_filter_dirty: 0.2, fan_runs: 0.05 }
+    repair:
+      minutes: 90
+      parts: [refrigerant]
+      tools: [AC service machine, Leak detector, Gloves and goggles]
+      steps:
+        - Find the leak with a detector or dye. Filling gas without a repair will not last.
+        - Recover the remaining gas with the machine. Do not release it into the air.
+        - Replace the leaking seal, pipe or condenser.
+        - Hold vacuum for 30 minutes and confirm that there is no loss.
+        - Fill the exact gas weight from the label under the bonnet.
+        - Measure the vent temperature with the AC on maximum.
+
+  - id: cabin_filter_blocked
+    name: { en: "Blocked cabin filter", hi: "जाम केबिन फ़िल्टर", ta: "அடைத்த கேபின் ஃபில்டர்" }
+    owner: The air filter for the cabin is full of dust.
+    system: Air conditioning
+    component: Cabin filter
+    applies: all
+    severity: plan
+    rate: 6
+    symptoms: { weak_airflow: 0.92, ac_not_cooling: 0.55 }
+    dtcs: {}
+    checks: { cabin_filter_dirty: 0.97, ac_pressure_low: 0.04, fan_runs: 0.04 }
+    repair:
+      minutes: 10
+      parts: [cabin_filter]
+      tools: [Vacuum cleaner]
+      steps:
+        - Open the filter cover near the glove box.
+        - Remove the old filter without shaking dust into the blower.
+        - Vacuum the housing.
+        - Fit the new filter with the air flow arrow in the right direction.
+
+  # --- brakes --------------------------------------------------------------
+  - id: brake_pads_worn
+    name: { en: "Worn brake pads", hi: "घिसे हुए ब्रेक पैड", ta: "தேய்ந்த பிரேக் பேட்கள்" }
+    owner: The brake pads are worn out. The car will take longer to stop.
+    system: Brakes
+    component: Brake pads
+    applies: all
+    severity: stop
+    rate: 8
+    symptoms: { brake_squeal: 0.85, brake_grind: 0.6, soft_brake_pedal: 0.15 }
+    dtcs: {}
+    checks: { pads_thin: 0.96, disc_runout: 0.15, pedal_pumps_up: 0.05 }
+    repair:
+      minutes: 50
+      parts: [brake_pads]
+      tools: [Car stands, Piston tool, Torque wrench]
+      steps:
+        - Put the car on stands. Remove both front wheels.
+        - Hang the caliper with wire. Never let it hang on the hose.
+        - Measure the disc thickness and look for deep grooves.
+        - Push the piston back slowly. Watch the fluid level.
+        - Clean and grease the slide pins, then fit the new pads on both sides.
+        - Pump the pedal until it is hard before you move the car.
+
+  - id: brake_disc_warped
+    name: { en: "Warped brake disc", hi: "टेढ़ी ब्रेक डिस्क", ta: "வளைந்த பிரேக் டிஸ்க்" }
+    owner: The brake disc is not flat any more, so the car shakes when you brake.
+    system: Brakes
+    component: Brake disc
+    applies: all
+    severity: soon
+    rate: 3
+    symptoms: { brake_vibration: 0.93, brake_squeal: 0.25, brake_grind: 0.2, steering_vibration: 0.15 }
+    dtcs: {}
+    checks: { disc_runout: 0.93, pads_thin: 0.3, weights_missing: 0.08 }
+    repair:
+      minutes: 80
+      parts: [brake_discs, brake_pads]
+      tools: [Dial gauge, Car stands, Torque wrench]
+      steps:
+        - Put the car on stands and remove the wheels.
+        - Clean the hub face. Rust under the disc feels like a warped disc.
+        - Measure again. Replace both discs if the runout is still over the limit.
+        - Fit new pads with new discs.
+        - Tighten the wheel nuts evenly with a torque wrench.
+        - Make ten gentle stops to bed in the new parts.
+
+  - id: brake_fluid_air
+    name: { en: "Air or low fluid in the brakes", hi: "ब्रेक में हवा या फ्लूइड कम", ta: "பிரேக்கில் காற்று அல்லது ஃப்ளூயிட் குறைவு" }
+    owner: There is air or a leak in the brake system. The car is not safe to drive.
+    system: Brakes
+    component: Brake hydraulics
+    applies: all
+    severity: stop
+    rate: 2
+    symptoms: { soft_brake_pedal: 0.95 }
+    dtcs: {}
+    checks: { pedal_pumps_up: 0.92, pads_thin: 0.15 }
+    repair:
+      minutes: 60
+      parts: [brake_fluid]
+      tools: [Bleeding kit, Torch, Car stands]
+      steps:
+        - Find the leak first. Check all hoses, calipers and the master cylinder.
+        - Repair any leak before you bleed the system.
+        - Fill with the fluid type printed on the cap.
+        - Bleed each wheel in the service order until no bubbles appear.
+        - Hold the pedal for one minute. It must not sink.
+        - Test at walking speed before you go on the road.
+
+  # --- clutch --------------------------------------------------------------
+  - id: clutch_worn
+    name: { en: "Worn clutch", hi: "घिसा हुआ क्लच", ta: "தேய்ந்த கிளட்ச்" }
+    owner: The clutch is worn out, so engine power does not reach the wheels.
+    system: Transmission
+    component: Clutch plate
+    applies: petrol
+    severity: soon
+    rate: 5
+    symptoms: { clutch_slip: 0.93, low_power: 0.45, hard_gear: 0.25, poor_mileage: 0.3 }
+    dtcs: {}
+    checks: { clutch_slip_test: 0.94, clutch_travel_bad: 0.15 }
+    repair:
+      minutes: 240
+      parts: [clutch_kit]
+      tools: [Gearbox jack, Clutch alignment tool, Torque wrench]
+      steps:
+        - Check the pedal adjustment first. A tight cable can cause slipping.
+        - Disconnect the battery and support the engine.
+        - Remove the gearbox with a jack.
+        - Check the flywheel for heat marks and the oil seal for leaks.
+        - Fit the plate, cover and release bearing as a set. Use the alignment tool.
+        - Refit, adjust the pedal and test on a slope.
+
+  - id: clutch_release_fault
+    name: { en: "Clutch not releasing", hi: "क्लच पूरा नहीं छूटता", ta: "கிளட்ச் முழுமையாக விடுபடவில்லை" }
+    owner: The clutch pedal linkage is out of adjustment, so the gears are hard to engage.
+    system: Transmission
+    component: Clutch linkage
+    applies: petrol
+    severity: soon
+    rate: 4
+    symptoms: { hard_gear: 0.93 }
+    dtcs: {}
+    checks: { clutch_travel_bad: 0.92, clutch_slip_test: 0.06 }
+    repair:
+      minutes: 40
+      parts: [clutch_cable]
+      tools: [Spanner set, Grease]
+      steps:
+        - Check the pedal for free movement and broken clips.
+        - Check the cable for broken strands, or the fluid line for leaks.
+        - Replace the cable, or repair and bleed the fluid line.
+        - Set the free play to the service value.
+        - Check that all gears engage with the engine running.
+
+  # --- wheels and suspension -----------------------------------------------
+  - id: wheel_bearing_worn
+    name: { en: "Worn wheel bearing", hi: "घिसी हुई व्हील बेयरिंग", ta: "தேய்ந்த வீல் பேரிங்" }
+    owner: A bearing in the wheel is worn. If ignored, the wheel can become unsafe.
+    system: Wheels
+    component: Wheel bearing
+    applies: all
+    severity: soon
+    rate: 4
+    symptoms: { hum_with_speed: 0.94, steering_vibration: 0.2 }
+    dtcs: {}
+    checks: { wheel_play_noise: 0.93, weights_missing: 0.06, tyre_edge_wear: 0.1 }
+    repair:
+      minutes: 110
+      parts: [wheel_bearing]
+      tools: [Bearing press, Torque wrench, Car stands]
+      steps:
+        - Put the car on stands and remove the wheel and brake parts.
+        - Remove the hub and press out the old bearing.
+        - Clean the housing and check it for damage.
+        - Press the new bearing on its outer ring only. Keep the sensor side correct.
+        - Fit a new hub nut and tighten to the service torque.
+        - Spin the wheel by hand, then road test.
+
+  - id: wheel_unbalanced
+    name: { en: "Unbalanced front wheel", hi: "अगला पहिया असंतुलित", ta: "சமநிலை இல்லாத முன் சக்கரம்" }
+    owner: A front wheel is out of balance, so the steering shakes at speed.
+    system: Wheels
+    component: Wheel and tyre
+    applies: all
+    severity: plan
+    rate: 6
+    symptoms: { steering_vibration: 0.94 }
+    dtcs: {}
+    checks: { weights_missing: 0.75, wheel_play_noise: 0.05, tyre_edge_wear: 0.2 }
+    repair:
+      minutes: 30
+      parts: [balance_weights]
+      tools: [Wheel balancer, Tyre gauge]
+      steps:
+        - Clean mud and stones from inside the rims.
+        - Check the tyres for bulges and the rims for bends.
+        - Balance both front wheels on the machine.
+        - Set the tyre pressure to the door label value.
+        - Road test at the speed where the shake appeared.
+
+  - id: alignment_off
+    name: { en: "Wheel alignment is off", hi: "व्हील अलाइनमेंट बिगड़ा है", ta: "வீல் அலைன்மென்ட் சரியில்லை" }
+    owner: The wheels do not point straight, so the car pulls and the tyres wear quickly.
+    system: Wheels
+    component: Wheel alignment
+    applies: all
+    severity: plan
+    rate: 6
+    symptoms: { pulls_one_side: 0.94, steering_vibration: 0.1 }
+    dtcs: {}
+    checks: { tyre_edge_wear: 0.85, bush_cracked: 0.15, weights_missing: 0.08 }
+    repair:
+      minutes: 45
+      parts: []
+      tools: [Alignment machine, Tyre gauge]
+      steps:
+        - Set all tyre pressures first.
+        - Check the bushes, ball joints and tie rods. Replace worn parts before alignment.
+        - Measure on the machine and adjust to the service values.
+        - Centre the steering wheel and lock the adjusters.
+        - Road test on a flat road.
+
+  - id: lower_arm_bush_worn
+    name: { en: "Worn lower arm bush", hi: "घिसा हुआ लोअर आर्म बुश", ta: "தேய்ந்த லோயர் ஆர்ம் புஷ்" }
+    owner: A rubber joint in the suspension is worn, so you hear a knock on bumps.
+    system: Suspension
+    component: Lower arm
+    applies: all
+    severity: soon
+    rate: 6
+    symptoms: { suspension_knock: 0.94, pulls_one_side: 0.3 }
+    dtcs: {}
+    checks: { bush_cracked: 0.94, wheel_play_noise: 0.1, tyre_edge_wear: 0.35 }
+    repair:
+      minutes: 90
+      parts: [lower_arm]
+      tools: [Ball joint tool, Torque wrench, Car stands]
+      steps:
+        - Put the car on stands and remove the wheel.
+        - Separate the ball joint with the correct tool.
+        - Remove the arm. Compare the new arm with the old one.
+        - Fit the new arm but leave the bush bolts loose.
+        - Lower the car to its normal height, then tighten the bush bolts.
+        - Check the wheel alignment.
+
+  # --- electric vehicle ----------------------------------------------------
+  - id: ev_interlock_open
+    name: { en: "High voltage interlock open", hi: "हाई वोल्टेज इंटरलॉक खुला", ta: "ஹை வோல்டேஜ் இன்டர்லாக் திறந்துள்ளது" }
+    owner: A safety switch in the high voltage system has opened, so the car will not start.
+    system: High voltage
+    component: Interlock loop
+    applies: ev
+    severity: stop
+    hv: true
+    rate: 4
+    symptoms: { ev_not_ready: 0.93, ev_no_charge: 0.5 }
+    dtcs: { P0A0A: 0.85 }
+    checks: { ev_connector_loose: 0.88, ev_isolation_low: 0.04, battery_load_fail: 0.08 }
+    repair:
+      minutes: 60
+      parts: [hv_connector_lock]
+      tools: [Insulated tool set, Category III multimeter, Class 0 gloves]
+      steps:
+        - Put up the high voltage warning signs and keep others away.
+        - Check each high voltage connector and cover in the interlock loop.
+        - Measure the loop at each connector to find the open point.
+        - Replace the damaged lock or pin. Do not bridge the interlock.
+        - Refit the service disconnect. Clear the codes and confirm READY.
+
+  - id: ev_isolation_fault
+    name: { en: "High voltage insulation fault", hi: "हाई वोल्टेज इंसुलेशन फॉल्ट", ta: "ஹை வோல்டேஜ் இன்சுலேஷன் கோளாறு" }
+    owner: High voltage is leaking to the car body. Do not touch or drive the car.
+    system: High voltage
+    component: High voltage cables
+    applies: ev
+    severity: stop
+    hv: true
+    rate: 2
+    symptoms: { ev_not_ready: 0.75, ev_no_charge: 0.6, ev_limited_power: 0.35 }
+    dtcs: { P0AA6: 0.9 }
+    checks: { ev_isolation_low: 0.95, ev_connector_loose: 0.15, ev_coolant_low: 0.2 }
+    repair:
+      minutes: 180
+      parts: [hv_cable]
+      tools: [Insulation tester, Class 0 gloves, Insulated tool set]
+      steps:
+        - Keep everyone away from the car. Put up the high voltage warning signs.
+        - Look for water, coolant or cable damage.
+        - Disconnect the high voltage parts one at a time and test each with the insulation tester.
+        - Replace the part or cable that fails. Never repair a high voltage cable.
+        - Measure the insulation of the whole system again before you reconnect.
+        - Clear the codes and confirm READY with no insulation warning.
+
+  - id: ev_cell_imbalance
+    name: { en: "Battery cells out of balance", hi: "बैटरी सेल असंतुलित", ta: "பேட்டரி செல்கள் சமநிலை இழந்துள்ளன" }
+    owner: Some cells in the main battery are weaker than the rest, so the range is lower.
+    system: High voltage
+    component: Traction battery
+    applies: ev
+    severity: soon
+    hv: true
+    rate: 3
+    symptoms: { ev_range_drop: 0.93, ev_limited_power: 0.55 }
+    dtcs: { P0A7F: 0.65 }
+    checks: { ev_cell_spread: 0.94, ev_coolant_low: 0.08 }
+    repair:
+      minutes: 300
+      parts: [battery_module]
+      tools: [Battery lift table, Insulated tool set, Module balancer]
+      steps:
+        - Try a slow full charge and a rest first. Small differences can balance out.
+        - Read the cell values again. Find the weak module.
+        - Lower the battery pack on a lift table with two trained people.
+        - Bring the new module to the same voltage as the others before fitting.
+        - Seal the pack and do a leak test.
+        - Update the battery controller and check the cell values after a full charge.
+
+  - id: ev_onboard_charger_failed
+    name: { en: "Failed onboard charger", hi: "खराब ऑनबोर्ड चार्जर", ta: "பழுதான ஆன்போர்ட் சார்ஜர்" }
+    owner: The charger inside the car has failed. Fast DC charging may still work.
+    system: High voltage
+    component: Onboard charger
+    applies: ev
+    severity: soon
+    hv: true
+    rate: 3
+    symptoms: { ev_no_charge: 0.95 }
+    dtcs: {}
+    checks: { ev_dc_ok_ac_fail: 0.92, ev_connector_loose: 0.06, ev_isolation_low: 0.06 }
+    repair:
+      minutes: 150
+      parts: [onboard_charger]
+      tools: [Insulated tool set, Category III multimeter, Coolant tray]
+      steps:
+        - Test the charging cable and socket with another car first.
+        - Drain the charger cooling circuit.
+        - Disconnect the high voltage and low voltage connectors.
+        - Replace the charger and fit new coolant seals.
+        - Refill and bleed the cooling circuit.
+        - Program the unit if needed and run a 30 minute AC charge.
+
+  - id: ev_battery_cooling_fault
+    name: { en: "Battery cooling fault", hi: "बैटरी कूलिंग में खराबी", ta: "பேட்டரி கூலிங் கோளாறு" }
+    owner: The system that cools the main battery is not working, so the car limits its power.
+    system: High voltage
+    component: Battery coolant pump
+    applies: ev
+    severity: soon
+    hv: true
+    rate: 3
+    symptoms: { ev_limited_power: 0.9, ev_range_drop: 0.3, ev_no_charge: 0.2 }
+    dtcs: { P0A93: 0.6 }
+    checks: { ev_coolant_low: 0.92, ev_cell_spread: 0.12 }
+    repair:
+      minutes: 100
+      parts: [ev_coolant_pump]
+      tools: [Coolant pressure tester, Scan tool, Insulated tool set]
+      steps:
+        - Let the battery system cool down.
+        - Pressure test the circuit and repair any leak.
+        - Check pump power and signal before you replace it.
+        - Replace the pump and fill with the coolant type named for this battery.
+        - Bleed the circuit with the scan tool routine.
+        - Run a fast charge for ten minutes and watch the battery temperature.
