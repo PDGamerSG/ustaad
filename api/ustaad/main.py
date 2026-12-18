@@ -3,6 +3,7 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
+from secrets import token_urlsafe
 from typing import Annotated, Literal
 from uuid import uuid4
 
@@ -15,7 +16,8 @@ from ustaad.auth import TOKEN_SECONDS, Auth, TooManyAttempts
 from ustaad.config import get_settings
 from ustaad.engine import Answer, Diagnosis, Engine, Observations
 from ustaad.language import LANGUAGES, Language, Understanding
-from ustaad.models import Case, Evidence, Fault, Knowledge, Outcome, Severity
+from ustaad.models import Case, Evidence, Fault, Knowledge, Outcome, Passport, Severity
+from ustaad.passport import OdometerDrop, parts_of, review
 from ustaad.signals import Sample, evaluate, load_book, validate_book
 from ustaad.store.base import Store
 from ustaad.store.factory import open_store
@@ -371,10 +373,14 @@ class CaseIn(BaseModel):
     fault_id: str | None = None
     outcome: Outcome
     minutes: int = Field(ge=0, le=10_000)
+    odometer_km: int | None = Field(default=None, ge=0, le=2_000_000)
+    passport_id: str | None = Field(default=None, max_length=64)
+    """The car's passport. Without one the job starts a new passport."""
 
 
 class CaseOut(BaseModel):
     id: str
+    passport_id: str
     fixed_before: int
     """Confirmed repairs of this fault on this variant, this job included."""
 
@@ -389,16 +395,101 @@ def close_case(body: CaseIn, store: StoreDep, workshop: WorkshopDep) -> CaseOut:
         _fault_of_variant(k, body.variant_id, body.fault_id)
     elif body.outcome != "handover":
         raise HTTPException(422, "fault_id is needed unless the job goes to the hotline")
+
+    now = datetime.now(UTC)
+    if body.passport_id:
+        passport = store.passport(body.passport_id)
+        if passport is None:
+            raise HTTPException(404, "this service passport does not exist")
+        if passport.variant_id != body.variant_id:
+            raise HTTPException(422, "this service passport belongs to another car")
+    else:
+        passport = Passport(id=token_urlsafe(16), variant_id=body.variant_id, created_at=now)
+        store.add_passport(passport)
     case = Case(
         id=str(uuid4()),
         workshop_id=workshop,
-        closed_at=datetime.now(UTC),
+        closed_at=now,
         source="live",
-        **body.model_dump(),
+        **body.model_dump(exclude={"passport_id"}),
+        passport_id=passport.id,
     )
     store.add_cases([case])
     count = store.evidence().variant_fault.get(body.variant_id, {}).get(body.fault_id or "", 0)
-    return CaseOut(id=case.id, fixed_before=count)
+    return CaseOut(id=case.id, passport_id=passport.id, fixed_before=count)
+
+
+# --- service passport --------------------------------------------------------
+
+
+class JobOut(BaseModel):
+    id: str
+    date: datetime
+    workshop: str
+    region: str
+    outcome: Outcome
+    fault: str | None
+    component: str | None
+    parts: list[str]
+    """Parts that this repair normally needs."""
+    odometer_km: int | None
+
+
+class PassportOut(BaseModel):
+    id: str
+    variant_id: str
+    car: str
+    created_at: datetime
+    status: Literal["empty", "clear", "check"]
+    confirmed_repairs: int
+    open_faults: list[str]
+    unexplained: int
+    odometer_drops: list[OdometerDrop]
+    jobs: list[JobOut]
+    """Newest first."""
+
+
+@app.get("/passports/{passport_id}")
+def get_passport(
+    passport_id: str, store: StoreDep, language: LanguageDep, lang: Lang = "en"
+) -> PassportOut:
+    """Anyone with the link can read it. It holds no name, number plate or exact place."""
+    k = store.knowledge()
+    passport = store.passport(passport_id)
+    if passport is None:
+        raise HTTPException(404, "this service passport does not exist")
+    cases = store.passport_cases(passport_id)
+    result = review(cases)
+    ids = list(dict.fromkeys(c.fault_id for c in cases if c.fault_id))
+    names = dict(zip(ids, language.localise([k.faults[f].name for f in ids], lang), strict=True))
+
+    def job(c: Case) -> JobOut:
+        workshop = k.workshops[c.workshop_id]
+        fault = k.faults[c.fault_id] if c.fault_id else None
+        return JobOut(
+            id=c.id,
+            date=c.closed_at,
+            workshop=workshop.name,
+            region=k.regions[workshop.region].name,
+            outcome=c.outcome,
+            fault=names[fault.id] if fault else None,
+            component=fault.component if fault else None,
+            parts=parts_of(k, fault) if fault and c.outcome == "fixed" else [],
+            odometer_km=c.odometer_km,
+        )
+
+    return PassportOut(
+        id=passport.id,
+        variant_id=passport.variant_id,
+        car=k.variants[passport.variant_id].name,
+        created_at=passport.created_at,
+        status=result.status,
+        confirmed_repairs=result.confirmed_repairs,
+        open_faults=[names[f] for f in result.open_faults],
+        unexplained=result.unexplained,
+        odometer_drops=result.odometer_drops,
+        jobs=[job(c) for c in reversed(cases)],
+    )
 
 
 # --- owner helpline ----------------------------------------------------------

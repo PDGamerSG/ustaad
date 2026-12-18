@@ -2,6 +2,7 @@
 
 import { CircleCheckBig } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { QRCodeSVG } from "qrcode.react";
 import { useEffect } from "react";
 import useSWR from "swr";
 
@@ -33,7 +34,8 @@ function useSharedJob(catalog?: Catalog) {
     if (!job) return;
     const { newJob, set } = useApp.getState();
     newJob();
-    set({ ...job, startedAt: Date.now() });
+    const known = job.symptoms.length + job.dtcs.length + job.answers.length > 0;
+    set({ ...job, startedAt: known ? Date.now() : null });
     router.replace("/workshop");
   }, [catalog, params, router]);
 }
@@ -147,7 +149,8 @@ export function Workshop() {
 
 function Closed() {
   const t = useText();
-  const { fixedBefore, newJob } = useApp();
+  const { fixedBefore, passportId, newJob } = useApp();
+  const link = passportId && `${location.origin}/passport/${passportId}`;
   return (
     <>
       <div className="flex-1 px-5 pt-7 pb-6 sm:px-8 sm:pt-10" role="status">
@@ -158,8 +161,20 @@ function Closed() {
         <p className="mt-4 max-w-prose text-lg">
           {fixedBefore ? t("savedCount", { n: fixedBefore }) : t("savedOther")}
         </p>
+        {link && (
+          <a
+            href={link}
+            className="mt-7 flex max-w-prose items-center gap-5 rounded-xl bg-card p-5 ring-1 ring-border outline-none hover:ring-dado focus-visible:outline-3 focus-visible:outline-ring"
+          >
+            <QRCodeSVG value={link} size={128} title={t("passport")} className="shrink-0" />
+            <span>
+              <span className="block text-xl font-semibold">{t("passport")}</span>
+              <span className="mt-1 block">{t("passportGive")}</span>
+            </span>
+          </a>
+        )}
       </div>
-      <div className="sticky bottom-0 z-10 grid bg-dado p-4 sm:p-8">
+      <div className="grid bg-dado p-5 sm:p-8">
         <Button
           onClick={newJob}
           className="min-h-16 rounded-xl bg-marigold text-lg font-semibold text-foreground hover:bg-marigold/90"
