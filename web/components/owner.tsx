@@ -13,6 +13,7 @@ import { severityIcon } from "@/components/severity";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { WarningLights } from "@/components/warning-lights";
 import { useCatalog } from "@/hooks/use-api";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { useText } from "@/hooks/use-text";
@@ -21,7 +22,7 @@ import { jobLink } from "@/lib/job-link";
 import { useApp } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
-type Ask = { text: string; variant_id: string; lang: string };
+type Ask = { text: string; symptoms: string[]; variant_id: string; lang: string };
 
 const banner: Record<Severity, string> = {
   stop: "bg-destructive text-white",
@@ -34,6 +35,7 @@ export function Owner() {
   const t = useText();
   const { lang, variantId, set } = useApp();
   const [text, setText] = useState("");
+  const [lights, setLights] = useState<string[]>([]);
   const { data: catalog, error: catalogError, mutate } = useCatalog(lang);
   const { data, error, isMutating, trigger, reset } = useSWRMutation(
     "/triage",
@@ -41,11 +43,18 @@ export function Owner() {
     { throwOnError: false },
   );
 
-  function ask(said: string) {
+  function ask(said: string, symptoms = lights) {
     const clean = said.trim();
-    if (!clean) return;
+    if (!clean && symptoms.length === 0) return;
     setText(clean);
-    void trigger({ text: clean, variant_id: variantId, lang });
+    void trigger({ text: clean, symptoms, variant_id: variantId, lang });
+  }
+
+  function toggleLight(id: string) {
+    const next = lights.includes(id) ? lights.filter((l) => l !== id) : [...lights, id];
+    setLights(next);
+    if (next.length || text.trim()) ask(text, next);
+    else reset();
   }
 
   async function share(result: Triage) {
@@ -97,12 +106,13 @@ export function Owner() {
             options={catalog.variants.map((v) => ({ value: v.id, label: v.name }))}
             onChange={(id) => {
               set({ variantId: id });
+              setLights([]);
               reset();
             }}
           />
           <LanguageSelect className="max-sm:col-span-2" />
         </div>
-        <MicButton onText={ask} className="mt-4 w-full" />
+        <MicButton onText={(said) => ask(said)} className="mt-4 w-full" />
         <div className="mt-3 flex gap-2">
           <Textarea
             value={text}
@@ -123,6 +133,13 @@ export function Owner() {
           </Button>
         </div>
       </form>
+
+      <WarningLights
+        className="mt-6"
+        known={catalog.variants.find((v) => v.id === variantId)?.symptoms ?? []}
+        chosen={lights}
+        onToggle={toggleLight}
+      />
 
       <div aria-live="polite" className="mt-8">
         {isMutating && <Skeleton className="h-40 w-full" />}
