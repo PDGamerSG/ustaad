@@ -41,14 +41,15 @@ const EXAMPLES: { variantId: string; text: Record<string, string> }[] = [
 
 export function Complaint({ catalog }: { catalog: Catalog }) {
   const t = useText();
-  const { lang, variantId, symptoms, dtcs, set, addEvidence } = useApp();
+  const { lang, variantId, symptoms, dtcs, answers, set, addEvidence } = useApp();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [missed, setMissed] = useState(false);
 
   const variant = catalog.variants.find((v) => v.id === variantId);
   const names = new Map(catalog.symptoms.map((s) => [s.id, s.name]));
-  const hasEvidence = symptoms.length + dtcs.length > 0;
+  const measured = answers.filter((a) => a.byCar);
+  const hasEvidence = symptoms.length + dtcs.length + measured.length > 0;
 
   async function understand(input: string, variant = variantId) {
     const said = input.trim();
@@ -110,6 +111,11 @@ export function Complaint({ catalog }: { catalog: Catalog }) {
                 />
               ))}
             </ul>
+            {measured.length > 0 && (
+              <p className="mt-3 font-semibold text-dado">
+                {t("carAnswered", { n: measured.length })}
+              </p>
+            )}
           </section>
         )}
 

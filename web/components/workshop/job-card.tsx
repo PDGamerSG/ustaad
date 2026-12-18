@@ -68,7 +68,10 @@ export function JobCard({ catalog, diagnosis }: { catalog: Catalog; diagnosis?: 
           <ol className="mt-1 divide-y divide-border">
             {answers.map((a) => (
               <li key={a.check_id} className="flex justify-between gap-4 py-2">
-                <span className="min-w-0">{a.ask}</span>
+                <span className="min-w-0">
+                  {a.ask}
+                  {a.byCar && <span className="block text-sm text-dado">{t("byCar")}</span>}
+                </span>
                 <strong className="shrink-0">{a.result === "skip" ? "?" : t(a.result)}</strong>
               </li>
             ))}

@@ -19,24 +19,20 @@ import { useCatalog } from "@/hooks/use-api";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { useText } from "@/hooks/use-text";
 import { type Catalog, type Diagnosis, postKey } from "@/lib/api";
+import { readJobLink } from "@/lib/job-link";
 import { useApp } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
-/** Opens a job from a link that an owner shared: ?car=…&s=…&d=… */
+/** Opens a job from a link that an owner or a car shared. */
 function useSharedJob(catalog?: Catalog) {
   const params = useSearchParams();
   const router = useRouter();
   useEffect(() => {
-    const car = catalog?.variants.find((v) => v.id === params.get("car"));
-    if (!catalog || !car) return;
-    const list = (key: string) => params.get(key)?.split(",").filter(Boolean) ?? [];
-    const { newJob, set, addEvidence } = useApp.getState();
+    const job = catalog && readJobLink(params, catalog);
+    if (!job) return;
+    const { newJob, set } = useApp.getState();
     newJob();
-    set({ variantId: car.id });
-    addEvidence(
-      list("s").filter((s) => car.symptoms.includes(s)),
-      list("d").filter((d) => catalog.dtcs.some((x) => x.code === d)),
-    );
+    set({ ...job, startedAt: Date.now() });
     router.replace("/workshop");
   }, [catalog, params, router]);
 }
@@ -49,7 +45,8 @@ export function Workshop() {
   const { data: catalog, error: catalogError, mutate: retryCatalog } = useCatalog(lang);
   useSharedJob(hydrated ? catalog : undefined);
 
-  const started = symptoms.length + dtcs.length > 0;
+  const started =
+    symptoms.length + dtcs.length > 0 || answers.some((a) => a.result === "yes");
   const {
     data: diagnosis,
     error,

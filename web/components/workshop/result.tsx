@@ -71,7 +71,7 @@ export function Handover({ diagnosis }: { diagnosis: Diagnosis }) {
       `Reported: ${symptoms.map(name).join(", ") || "none"}`,
       `Fault codes: ${dtcs.join(", ") || "none"}`,
       "Checks:",
-      ...answers.map((a) => `- ${a.ask_en} ${a.result === "skip" ? "not checked" : a.result}`),
+      ...answers.map((a) => `- ${a.ask_en} ${a.result === "skip" ? "not checked" : a.result}${a.byCar ? " (measured by the car)" : ""}`),
       "Still possible:",
       ...diagnosis.candidates
         .slice(0, 3)
