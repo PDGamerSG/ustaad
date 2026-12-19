@@ -151,3 +151,22 @@ test("a skill record belongs to the mechanic and moves to a new workshop", async
   await page.reload();
   await expect(page.getByText("This skill record does not exist.")).toBeVisible();
 });
+
+test("a learner solves a virtual car", async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto("/workshop");
+  await page.getByRole("link", { name: "Practise on a virtual car" }).click();
+  await button(page, "Bring in a car").click();
+  const checks = page.locator("main button:has-text(' min')");
+  await expect(checks).toHaveCount(4);
+  await checks.first().click();
+  await expect(page.getByText(/Good choice|This check tells you little/)).toBeVisible();
+  await button(page, "I know the fault").click();
+  await expect(page.getByRole("heading", { name: "Which fault is it?" })).toBeVisible();
+  await page.locator("main button").first().click();
+  await expect(page.getByText(/^(Right|Not this time)\. It is:$/)).toBeVisible();
+  await expect(page.getByText(/^Checks: 1, \d+ min$|^This check shows it$/).first()).toBeVisible();
+  await button(page, "Next car").click();
+  await expect(checks).toHaveCount(4);
+  expect(errors).toEqual([]);
+});
