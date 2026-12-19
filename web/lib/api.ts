@@ -100,6 +100,26 @@ export type Assessment = {
   trip: string[];
 };
 
+export type Recall = {
+  id: string;
+  fault: string;
+  message: string;
+  severity: Severity;
+  built_from: string | null;
+  built_to: string | null;
+  high_voltage: boolean;
+  parts: string[];
+  created_at: string;
+};
+
+export type RecallDone = {
+  id: string;
+  fault: string;
+  result: "done" | "not_affected";
+  workshop: string;
+  date: string;
+};
+
 export type Passport = {
   id: string;
   variant_id: string;
@@ -121,6 +141,8 @@ export type Passport = {
     parts: string[];
     odometer_km: number | null;
   }[];
+  recalls: Recall[];
+  recalls_done: RecallDone[];
 };
 
 export type Person = { id: string; name: string };
@@ -154,6 +176,7 @@ export type Incoming = Booking & {
   passport_id: string | null;
   high_voltage: boolean;
   expected: { name: string; probability: number; parts: string[] }[];
+  recall: { fault: string; message: string; parts: string[] } | null;
 };
 
 export type FleetStatus = Severity | "quiet" | "new" | "ok";
@@ -173,6 +196,7 @@ export type FleetCar = {
   cost_low: number | null;
   cost_high: number | null;
   booking: Booking | null;
+  recalls: Recall[];
 };
 
 /** What needs a person comes first. */
@@ -208,6 +232,21 @@ export type Insights = {
       fixed_since: number;
     };
   })[];
+  recalls: {
+    id: string;
+    variant_id: string;
+    fault_id: string;
+    severity: Severity;
+    message: string;
+    built_from: string | null;
+    built_to: string | null;
+    created_at: string;
+    ended_at: string | null;
+    /** Cars of this model with a service passport. */
+    cars: number;
+    done: number;
+    not_affected: number;
+  }[];
   names: Record<"variants" | "faults" | "parts" | "regions", Record<string, string>>;
 };
 

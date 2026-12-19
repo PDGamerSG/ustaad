@@ -19,6 +19,8 @@ type Props = {
   dtcs: string[];
   answers?: { check_id: string; result: string }[];
   passportId?: string | null;
+  recallId?: string | null;
+  fleetKey?: string | null;
   className?: string;
 };
 
@@ -29,6 +31,8 @@ export function SendToWorkshop({
   dtcs,
   answers = [],
   passportId = null,
+  recallId = null,
+  fleetKey = null,
   className,
 }: Props) {
   const t = useText();
@@ -49,6 +53,8 @@ export function SendToWorkshop({
         dtcs,
         answers,
         passport_id: passportId,
+        recall_id: recallId,
+        fleet_key: fleetKey,
       });
       router.push(`/booking/${booking.id}`);
     } catch (error) {

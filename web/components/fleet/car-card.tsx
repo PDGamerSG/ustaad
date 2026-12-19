@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { bookingLine } from "@/components/booking-status";
 import { Confirm } from "@/components/fleet/confirm";
 import { PROBLEMS, statusText } from "@/components/fleet/status";
+import { RecallCard } from "@/components/recall-card";
 import { SelectField } from "@/components/select-field";
 import { SeverityLabel } from "@/components/severity";
 import { Button } from "@/components/ui/button";
@@ -91,11 +92,16 @@ export function CarCard({ car, now, path, onChange }: Props) {
             {t("hvHelp")}
           </p>
         )}
+        {car.recalls.map((r) => (
+          <RecallCard key={r.id} recall={r} className="mt-4 p-4" />
+        ))}
         <dl className="mt-4 space-y-3 text-lg">
-          <div>
-            <dt className="text-sm text-muted-foreground">{t("carNoticed")}</dt>
-            <dd>{car.signs.join(", ")}</dd>
-          </div>
+          {car.signs.length > 0 && (
+            <div>
+              <dt className="text-sm text-muted-foreground">{t("carNoticed")}</dt>
+              <dd>{car.signs.join(", ")}</dd>
+            </div>
+          )}
           {car.causes.length > 0 && (
             <div>
               <dt className="text-sm text-muted-foreground">{t("mayBe")}</dt>
@@ -116,10 +122,12 @@ export function CarCard({ car, now, path, onChange }: Props) {
       </div>
       <div className="flex flex-col gap-4">
         <Workshop car={car} path={path} onChange={onChange} />
-        <Button variant="outline" className="h-12 text-base" onClick={repaired}>
-          <Check aria-hidden />
-          {t("fleetRepaired")}
-        </Button>
+        {car.signs.length > 0 && (
+          <Button variant="outline" className="h-12 text-base" onClick={repaired}>
+            <Check aria-hidden />
+            {t("fleetRepaired")}
+          </Button>
+        )}
         {seen && <p className="text-sm text-muted-foreground">{seen}</p>}
       </div>
       <div className="border-t border-border pt-3 md:col-span-2">{tools}</div>

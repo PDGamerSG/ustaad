@@ -15,6 +15,7 @@ import { Incoming } from "@/components/workshop/incoming";
 import { useText } from "@/hooks/use-text";
 import { type Catalog, post, type Understanding } from "@/lib/api";
 import { useNetwork } from "@/lib/offline";
+import { WorkshopRecalls } from "@/components/workshop/recalls";
 import { useApp } from "@/lib/store";
 
 const EXAMPLES: { variantId: string; text: Record<string, string> }[] = [
@@ -123,6 +124,8 @@ export function Complaint({ catalog }: { catalog: Catalog }) {
             )}
           </section>
         )}
+
+        <WorkshopRecalls />
 
         <WarningLights
           className="mt-6"

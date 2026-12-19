@@ -1,6 +1,6 @@
 "use client";
 
-import { Megaphone, TrendingUp } from "lucide-react";
+import { Megaphone, ShieldAlert, TrendingUp } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
 import useSWR from "swr";
@@ -10,6 +10,8 @@ import { CodeDialog } from "@/components/code-dialog";
 import { FixRateChart, TopFaultsChart } from "@/components/console/charts";
 import { NoticeDialog, type NoticeTarget } from "@/components/console/notice-dialog";
 import { NoticeList } from "@/components/console/notice-list";
+import { RecallDialog } from "@/components/console/recall-dialog";
+import { RecallList } from "@/components/console/recall-list";
 import { SelectField } from "@/components/select-field";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -36,6 +38,7 @@ export function Console() {
   const { data, error, mutate } = useSWR<Insights>("/insights", get);
   const [chosen, setChosen] = useState<string | null>(null);
   const [target, setTarget] = useState<NoticeTarget | null>(null);
+  const [recallTarget, setRecallTarget] = useState<NoticeTarget | null>(null);
   const t = useText();
   const { data: session, mutate: setSession } = useBrandSession();
   const [asking, setAsking] = useState(false);
@@ -176,6 +179,33 @@ export function Console() {
                       Write a notice
                     </Button>
                   )}
+                  {data.recalls.some(
+                    (r) =>
+                      !r.ended_at && r.fault_id === c.fault_id && r.variant_id === c.variant_id,
+                  ) ? (
+                    <p className="flex items-center gap-2 font-semibold text-dado">
+                      <ShieldAlert className="size-5" aria-hidden />
+                      Recall is open
+                    </p>
+                  ) : (
+                    <Button
+                      variant="outline"
+                      className="h-11 px-4 text-base"
+                      onClick={() =>
+                        asBrand(async () =>
+                          setRecallTarget({
+                            variantId: c.variant_id,
+                            faultId: c.fault_id,
+                            car: names.variants[c.variant_id],
+                            fault: names.faults[c.fault_id],
+                          }),
+                        )
+                      }
+                    >
+                      <ShieldAlert aria-hidden />
+                      Start a recall
+                    </Button>
+                  )}
                   <Button
                     variant="outline"
                     className="h-11 text-base"
@@ -193,6 +223,12 @@ export function Console() {
         )}
       </section>
 
+      <RecallList data={data} asBrand={asBrand} onChange={() => void mutate()} />
+      <RecallDialog
+        target={recallTarget}
+        onClose={() => setRecallTarget(null)}
+        onSent={() => void mutate()}
+      />
       <NoticeList data={data} asBrand={asBrand} onChange={() => void mutate()} />
       <NoticeDialog
         target={target}

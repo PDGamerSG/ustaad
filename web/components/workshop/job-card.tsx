@@ -26,10 +26,15 @@ export function JobCard({ catalog, diagnosis }: { catalog: Catalog; diagnosis?: 
             {catalog.variants.find((v) => v.id === variantId)?.name}
           </p>
           {passportId && stage !== "closed" && (
-            <p className="mt-1 flex items-center gap-1.5 font-semibold text-dado">
-              <BookCheck className="size-4" aria-hidden />
+            <a
+              href={`/passport/${passportId}`}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-1 flex min-h-11 items-center gap-1.5 font-semibold text-dado underline underline-offset-4 outline-none focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              <BookCheck className="size-4 shrink-0" aria-hidden />
               {t("passportOpen")}
-            </p>
+            </a>
           )}
         </div>
         {(reported.length > 0 || passportId) && (

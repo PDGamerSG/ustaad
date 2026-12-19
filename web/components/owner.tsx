@@ -10,6 +10,7 @@ import { ApiProblem } from "@/components/api-problem";
 import { LanguageSelect } from "@/components/language-select";
 import { MicButton } from "@/components/mic-button";
 import { NoiseCheck } from "@/components/noise-check";
+import { OpenRecalls } from "@/components/recall-card";
 import { SelectField } from "@/components/select-field";
 import { SendToWorkshop } from "@/components/send-to-workshop";
 import { severityIcon } from "@/components/severity";
@@ -144,6 +145,8 @@ export function Owner() {
           </Button>
         </div>
       </form>
+
+      <OpenRecalls className="mt-6" variantId={variantId} passportId={passportId} />
 
       <WarningLights
         className="mt-6"
