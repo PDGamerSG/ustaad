@@ -17,6 +17,7 @@ Ideas are ranked by three questions. Does it use what Ustaad already knows? Does
 | Skill record and practice | India has fewer than 45,000 certified high-voltage technicians against a target of 200,000 by 2027 ([Marqstats](https://marqstats.com/insights/india-high-voltage-technician-shortage-asdc/)). Mechanics can show what they have repaired and train on faults that they have not met yet. The next step is to ask the skills council if such a record can count toward training |
 | Noise check | Many complaints are noises that are hard to describe. The phone names the type of noise and asks when it is heard, and that gives the engine one symptom. The sound stays on the phone |
 | Fleet board | A cab or delivery fleet loses money on each car that stands still. The board shows which car must stop and sends it to a workshop with what the car has measured. It is also a way to earn: a price per car and month |
+| Recalls | A rising fault becomes work on the right cars. The manufacturer names the model and the build months, and then sees how many known cars are done. A buyer of a used car sees a recall that was never done |
 
 ## Build next
 
@@ -26,8 +27,7 @@ Ideas are ranked by three questions. Does it use what Ustaad already knows? Does
 ## Good, but later
 
 3. **Genuine part check.** Scan the code on the box before fitting. Estimates of fake parts range from 36% in 2012 to about 5% in 2016 and disagree with each other, so find a current number first.
-4. **Targeted recall or software update.** The radar names the fault, variant and region. Contact only those cars.
-5. **Learning across brands without sharing data.** Each manufacturer keeps its own graph and shares only how the engine is tuned.
+4. **Learning across brands without sharing data.** Each manufacturer keeps its own graph and shares only how the engine is tuned.
 
 ## Looked at and left out
 

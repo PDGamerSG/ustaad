@@ -72,6 +72,14 @@ Repair steps come only from the graph. The language model translates, phrases qu
 - If the noise is not clear, the app says so
 - The sound is not stored and not sent
 
+### Recalls
+
+- The manufacturer starts a recall from a rising fault: the model, how soon, the message and, if needed, the months in which the cars were built
+- It reaches the in-car screen, the owner page, the service passport, the fleet board and the workshop. While driving, only "do not drive this car" is shown, and only if it is for every car of the model
+- The workshop records the work in the service passport. The console shows how many known cars are done
+- Recall work is kept apart from the jobs. It is preventive, so it must not teach the engine that the fault is common or raise an alarm on the radar
+- Ustaad stores no chassis number. The person with the car compares the build month with the registration certificate
+
 ### Fleet board
 
 - Each car of a fleet reports its own problems from the in-car screen. The board shows first which car must stop
