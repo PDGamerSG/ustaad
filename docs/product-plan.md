@@ -41,13 +41,20 @@ Repair steps come only from the graph. The language model translates, phrases qu
 ### Technician copilot (phone-first web app)
 
 - Vehicle picker and voice or text complaint in 11 languages
-- Fault code entry by voice, text or list. A direct link to an OBD-II scan tool is planned for the pilot
+- Fault code entry by voice, text or list. A connected car sends its codes by itself
 - Ranked hypotheses with the evidence for each
 - Guided checks chosen by information gain
 - Repair procedure, tools, labour time, parts (new and remanufactured)
 - High-voltage safety gate for EV and hybrid work
 - Job close-out that feeds the graph
 - Hand-over to hotline with the case attached
+
+### In the car
+
+- Watches standard car signals and warns the driver with one headline and one action
+- Answers checks by itself, so that the mechanic has fewer to do
+- QR code that opens the job in a workshop with everything known so far
+- Details in [in-car.md](in-car.md)
 
 ### Owner helpline
 
