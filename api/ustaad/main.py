@@ -4,14 +4,14 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from secrets import choice, token_urlsafe
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 from uuid import UUID, uuid4
 
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import AfterValidator, AwareDatetime, BaseModel, Field
+from pydantic import AfterValidator, AwareDatetime, BaseModel, Field, model_validator
 
-from ustaad import fleet, insights, notices, offline, skills
+from ustaad import fleet, insights, notices, offline, recalls, skills
 from ustaad.auth import BRAND, TOKEN_SECONDS, Auth, TooManyAttempts
 from ustaad.config import get_settings
 from ustaad.engine import Answer, Diagnosis, Engine, Observations
@@ -28,6 +28,8 @@ from ustaad.models import (
     Notice,
     Outcome,
     Passport,
+    Recall,
+    RecallResult,
     Severity,
 )
 from ustaad.passport import OdometerDrop, parts_of, review
@@ -523,6 +525,102 @@ def close_case(body: CaseIn, store: StoreDep, workshop: WorkshopDep) -> CaseOut:
     return saved(case)
 
 
+# --- recalls -----------------------------------------------------------------
+
+
+class RecallOut(BaseModel):
+    id: str
+    fault: str
+    message: str
+    severity: Severity
+    built_from: str | None
+    built_to: str | None
+    high_voltage: bool
+    parts: list[str]
+    created_at: datetime
+
+
+def _recalls_out(
+    k: Knowledge, language: Language, found: list[Recall], lang: str
+) -> list[RecallOut]:
+    faults = [k.faults[r.fault_id] for r in found]
+    texts = language.localise([*(f.name for f in faults), *(r.message for r in found)], lang)
+    return [
+        RecallOut(
+            **r.model_dump(include={"id", "severity", "built_from", "built_to", "created_at"}),
+            fault=texts[i],
+            message=texts[len(found) + i],
+            high_voltage=f.hv,
+            parts=parts_of(k, f),
+        )
+        for i, (r, f) in enumerate(zip(found, faults, strict=True))
+    ]
+
+
+def _open_recalls(store: Store, variant_id: str, passport_id: str | None) -> list[Recall]:
+    results = store.recall_results([passport_id]) if passport_id else []
+    return recalls.still_open(store.recalls(), results, variant_id, passport_id)
+
+
+class OpenRecallsIn(BaseModel):
+    """The links are secrets, so they come in the body and not in the address."""
+
+    variant_id: str
+    passport_id: str | None = Field(default=None, max_length=64)
+    fleet_key: str | None = Field(default=None, max_length=64)
+    lang: Lang = "en"
+
+
+@app.post("/recalls/open")
+def open_recalls(body: OpenRecallsIn, store: StoreDep, language: LanguageDep) -> list[RecallOut]:
+    """Recalls that are not done on this car. Without a passport: all for this model."""
+    k = store.knowledge()
+    _require([body.variant_id], k.variants, "variant")
+    passport_id = body.passport_id
+    if passport_id is None and body.fleet_key:
+        car = store.fleet_car(key=body.fleet_key)
+        if car and car.variant_id == body.variant_id:
+            passport_id = car.passport_id
+    return _recalls_out(k, language, _open_recalls(store, body.variant_id, passport_id), body.lang)
+
+
+class RecallResultIn(BaseModel):
+    result: Literal["done", "not_affected"]
+    passport_id: str | None = Field(default=None, max_length=64)
+    """The car's passport. Without one the recall starts a new passport."""
+
+
+@app.post("/workshop/recalls/{recall_id}/result", status_code=201)
+def settle_recall(
+    recall_id: str, body: RecallResultIn, store: StoreDep, workshop: WorkshopDep
+) -> dict:
+    recall = next((r for r in store.recalls() if r.id == recall_id and r.ended_at is None), None)
+    if recall is None:
+        raise HTTPException(404, "there is no open recall with this id")
+    if body.result == "not_affected" and not (recall.built_from or recall.built_to):
+        raise HTTPException(422, "this recall is for every car of this model")
+    now = datetime.now(UTC)
+    if body.passport_id:
+        passport = store.passport(body.passport_id)
+        if passport is None:
+            raise HTTPException(404, "this service passport does not exist")
+        if passport.variant_id != recall.variant_id:
+            raise HTTPException(422, "this recall is for another car")
+    else:
+        passport = Passport(id=token_urlsafe(16), variant_id=recall.variant_id, created_at=now)
+        store.add_passport(passport)
+    store.set_recall_result(
+        RecallResult(
+            recall_id=recall.id,
+            passport_id=passport.id,
+            workshop_id=workshop,
+            result=body.result,
+            at=now,
+        )
+    )
+    return {"passport_id": passport.id}
+
+
 # --- service passport --------------------------------------------------------
 
 
@@ -539,6 +637,14 @@ class JobOut(BaseModel):
     odometer_km: int | None
 
 
+class RecallDoneOut(BaseModel):
+    id: str
+    fault: str
+    result: Literal["done", "not_affected"]
+    workshop: str
+    date: datetime
+
+
 class PassportOut(BaseModel):
     id: str
     variant_id: str
@@ -551,6 +657,9 @@ class PassportOut(BaseModel):
     odometer_drops: list[OdometerDrop]
     jobs: list[JobOut]
     """Newest first."""
+    recalls: list[RecallOut]
+    """Not done yet."""
+    recalls_done: list[RecallDoneOut]
 
 
 @app.get("/passports/{passport_id}")
@@ -566,6 +675,11 @@ def get_passport(
     result = review(cases)
     ids = list(dict.fromkeys(c.fault_id for c in cases if c.fault_id))
     names = dict(zip(ids, language.localise([k.faults[f].name for f in ids], lang), strict=True))
+
+    all_recalls, results = store.recalls(), store.recall_results([passport_id])
+    waiting = recalls.still_open(all_recalls, results, passport.variant_id, passport_id)
+    fault_of = {r.id: k.faults[r.fault_id].name for r in all_recalls}
+    settled = language.localise([fault_of[r.recall_id] for r in results], lang)
 
     def job(c: Case) -> JobOut:
         workshop = k.workshops[c.workshop_id]
@@ -587,12 +701,23 @@ def get_passport(
         variant_id=passport.variant_id,
         car=k.variants[passport.variant_id].name,
         created_at=passport.created_at,
-        status=result.status,
+        status="check" if waiting else result.status,
         confirmed_repairs=result.confirmed_repairs,
         open_faults=[names[f] for f in result.open_faults],
         unexplained=result.unexplained,
         odometer_drops=result.odometer_drops,
         jobs=[job(c) for c in reversed(cases)],
+        recalls=_recalls_out(k, language, waiting, lang),
+        recalls_done=[
+            RecallDoneOut(
+                id=r.recall_id,
+                fault=name,
+                result=r.result,
+                workshop=k.workshops[r.workshop_id].name,
+                date=r.at,
+            )
+            for r, name in zip(results, settled, strict=True)
+        ],
     )
 
 
@@ -889,6 +1014,7 @@ class BookingIn(BaseModel):
     dtcs: list[str] = Field(default_factory=list, max_length=40)
     answers: list[Answer] = Field(default_factory=list, max_length=40)
     passport_id: str | None = Field(default=None, max_length=64)
+    recall_id: str | None = Field(default=None, max_length=64)
 
 
 class BookingOut(BaseModel):
@@ -908,6 +1034,12 @@ class ExpectedFault(BaseModel):
     parts: list[str]
 
 
+class IncomingRecall(BaseModel):
+    fault: str
+    message: str
+    parts: list[str]
+
+
 class IncomingOut(BookingOut):
     """What the workshop sees."""
 
@@ -918,6 +1050,7 @@ class IncomingOut(BookingOut):
     passport_id: str | None
     high_voltage: bool
     expected: list[ExpectedFault]
+    recall: IncomingRecall | None = None
 
 
 def _booking_out(k: Knowledge, b: Booking) -> dict:
@@ -950,7 +1083,11 @@ def book(body: BookingIn, store: StoreDep) -> BookingOut:
         ),
     )
     checks = {a.check_id: a.result for a in body.answers if a.result != "skip"}
-    if not body.symptoms and not body.dtcs and "yes" not in checks.values():
+    if body.recall_id:
+        waiting = _open_recalls(store, body.variant_id, body.passport_id)
+        if body.recall_id not in [r.id for r in waiting]:
+            raise HTTPException(422, "this recall is not open for this car")
+    elif not body.symptoms and not body.dtcs and "yes" not in checks.values():
         raise HTTPException(422, "say what is wrong with the car first")
     if body.passport_id and store.passport(body.passport_id) is None:
         raise HTTPException(404, "this service passport does not exist")
@@ -991,15 +1128,17 @@ def incoming(
 ) -> list[IncomingOut]:
     """Cars on the way, with the parts they will probably need."""
     k, evidence = store.knowledge(), store.evidence()
+    known = {r.id: r for r in store.recalls()}
     out = []
     for b in store.open_bookings(workshop, _since()):
         answers = [Answer(check_id=c, result=r, by_car=True) for c, r in b.checks.items()]
         obs = Observations(
             variant_id=b.variant_id, symptoms=b.symptoms, dtcs=b.dtcs, answers=answers
         )
-        d = Engine(k, evidence).diagnose(obs)
-        likely = [c for c in d.candidates if c.probability >= LIKELY_CAUSE][:2]
-        likely = likely or d.candidates[:1]
+        signs = b.symptoms or b.dtcs or "yes" in b.checks.values()
+        found = Engine(k, evidence).diagnose(obs).candidates if signs else []
+        likely = [c for c in found if c.probability >= LIKELY_CAUSE][:2] or found[:1]
+        recall = [known[b.recall_id]] if b.recall_id in known else []
         faults = [k.faults[c.fault_id] for c in likely]
         names = language.localise([f.name for f in faults], lang)
         out.append(
@@ -1010,7 +1149,14 @@ def incoming(
                 dtcs=b.dtcs,
                 answers=answers,
                 passport_id=b.passport_id,
-                high_voltage=any(f.hv for f in faults),
+                high_voltage=any(f.hv for f in [*faults, *(k.faults[r.fault_id] for r in recall)]),
+                recall=next(
+                    (
+                        IncomingRecall(fault=r.fault, message=r.message, parts=r.parts)
+                        for r in _recalls_out(k, language, recall, lang)
+                    ),
+                    None,
+                ),
                 expected=[
                     ExpectedFault(name=n, probability=c.probability, parts=parts_of(k, f))
                     for n, c, f in zip(names, likely, faults, strict=True)
@@ -1101,6 +1247,7 @@ class FleetCarOut(BaseModel):
     cost_low: int | None = None
     cost_high: int | None = None
     booking: BookingOut | None = None
+    recalls: list[RecallOut] = []
 
 
 class FleetOut(BaseModel):
@@ -1126,14 +1273,19 @@ def _car_of_fleet(fleet_id: str, car_id: str, store: Store) -> FleetCar:
     raise HTTPException(404, "this car is not in the fleet")
 
 
-def _add_fleet_car(store: Store, fleet_id: str, label: str, variant_id: str, **state) -> FleetCar:
+def _add_fleet_car(store: Store, owner: Fleet, label: str, variant_id: str, **state) -> FleetCar:
     """Every fleet car has a service passport, so a confirmed repair clears the board."""
-    passport = Passport(id=token_urlsafe(16), variant_id=variant_id, created_at=datetime.now(UTC))
+    passport = Passport(
+        id=token_urlsafe(16),
+        variant_id=variant_id,
+        created_at=datetime.now(UTC),
+        example=owner.example,
+    )
     store.add_passport(passport)
     car = FleetCar(
         id=str(uuid4()),
         key=token_urlsafe(16),
-        fleet_id=fleet_id,
+        fleet_id=owner.id,
         label=label,
         variant_id=variant_id,
         passport_id=passport.id,
@@ -1157,7 +1309,7 @@ def make_fleet(body: FleetIn, store: StoreDep) -> FleetMade:
         problem = "symptoms" in state or "dtcs" in state
         _add_fleet_car(
             store,
-            made.id,
+            made,
             e["label"],
             e["variant_id"],
             seen_at=seen,
@@ -1171,6 +1323,8 @@ def make_fleet(body: FleetIn, store: StoreDep) -> FleetMade:
 def get_fleet(fleet_id: str, store: StoreDep, language: LanguageDep, lang: Lang = "en") -> FleetOut:
     k, found, now = store.knowledge(), _fleet(fleet_id, store), datetime.now(UTC)
     engine = Engine(k, store.evidence())
+    in_fleet, all_recalls = store.fleet_cars(fleet_id), store.recalls()
+    results = store.recall_results([c.passport_id for c in in_fleet])
 
     def describe(car: FleetCar) -> FleetCarOut:
         car = _open_problems(store, car)
@@ -1181,9 +1335,17 @@ def get_fleet(fleet_id: str, store: StoreDep, language: LanguageDep, lang: Lang 
             since=car.since,
             seen_at=car.seen_at,
         )
+        waiting = recalls.still_open(all_recalls, results, car.variant_id, car.passport_id)
+        out.recalls = _recalls_out(k, language, waiting, lang)
+        out.status = recalls.worst(out.status, *(r.severity for r in waiting))
+        if waiting or fleet.has_problem(car):
+            booking = store.booking(car.booking_id) if car.booking_id else None
+            if booking and booking.created_at >= _since():
+                out.booking = BookingOut(**_booking_out(k, booking))
         if not fleet.has_problem(car):
             return out
-        out.status, faults = judge(engine, fleet.observations(car))
+        level, faults = judge(engine, fleet.observations(car))
+        out.status = recalls.worst(level, out.status)
         measured = [c for c, result in car.checks.items() if result == "yes"]
         signs = [k.symptoms[s].name for s in car.symptoms]
         signs += [
@@ -1203,19 +1365,16 @@ def get_fleet(fleet_id: str, store: StoreDep, language: LanguageDep, lang: Lang 
         costs = [repair_cost(k, f) for f in faults]
         out.cost_low = min((c[0] for c in costs), default=None)
         out.cost_high = max((c[1] for c in costs), default=None)
-        booking = store.booking(car.booking_id) if car.booking_id else None
-        if booking and booking.created_at >= _since():
-            out.booking = BookingOut(**_booking_out(k, booking))
         return out
 
-    cars = [describe(c) for c in store.fleet_cars(fleet_id)]
+    cars = [describe(c) for c in in_fleet]
     cars.sort(key=lambda c: fleet.ORDER.index(c.status))
     return FleetOut(id=found.id, name=found.name, example=found.example, cars=cars)
 
 
 @app.post("/fleets/{fleet_id}/cars", status_code=201)
 def add_car(fleet_id: str, body: FleetCarIn, store: StoreDep) -> FleetCarMade:
-    _fleet(fleet_id, store)
+    owner = _fleet(fleet_id, store)
     _require([body.variant_id], store.knowledge().variants, "variant")
     label, cars = body.label.strip(), store.fleet_cars(fleet_id)
     if not label:
@@ -1224,7 +1383,7 @@ def add_car(fleet_id: str, body: FleetCarIn, store: StoreDep) -> FleetCarMade:
         raise HTTPException(409, "there is already a car with this name")
     if len(cars) >= MAX_FLEET_CARS:
         raise HTTPException(429, "this fleet has too many cars")
-    car = _add_fleet_car(store, fleet_id, label, body.variant_id)
+    car = _add_fleet_car(store, owner, label, body.variant_id)
     return FleetCarMade(id=car.id, label=car.label, key=car.key)
 
 
@@ -1250,7 +1409,8 @@ def book_fleet_car(fleet_id: str, car_id: str, body: FleetBookingIn, store: Stor
     """Send the car to a workshop with everything it has measured."""
     k, car = store.knowledge(), _car_of_fleet(fleet_id, car_id, store)
     _require([body.workshop_id], k.workshops, "workshop")
-    if not (car.symptoms or car.dtcs or "yes" in car.checks.values()):
+    waiting = _open_recalls(store, car.variant_id, car.passport_id)
+    if not (waiting or car.symptoms or car.dtcs or "yes" in car.checks.values()):
         raise HTTPException(422, "this car has no problem to send")
     old = store.booking(car.booking_id) if car.booking_id else None
     if old and old.status != "arrived" and old.created_at >= _since():
@@ -1258,6 +1418,7 @@ def book_fleet_car(fleet_id: str, car_id: str, body: FleetBookingIn, store: Stor
     booking = _make_booking(
         store,
         workshop_id=body.workshop_id,
+        recall_id=waiting[0].id if waiting else None,
         **car.model_dump(include={"variant_id", "symptoms", "dtcs", "checks", "passport_id"}),
     )
     store.save_fleet_car(car.model_copy(update={"booking_id": booking.id}))
@@ -1296,6 +1457,7 @@ def get_insights(store: StoreDep) -> dict:
     k = store.knowledge()
     now = datetime.now(UTC)
     cases = store.cases_since(now - timedelta(days=insights.WINDOW_DAYS))
+    counts = store.recall_counts()
     return {
         "generated_at": now,
         **insights.build(k, cases, now).model_dump(),
@@ -1307,6 +1469,16 @@ def get_insights(store: StoreDep) -> dict:
             }
             for n in store.notices()
             if n.ended_at is None or n.ended_at >= now - timedelta(days=insights.RECENT_DAYS)
+        ],
+        "recalls": [
+            {
+                **r.model_dump(),
+                "message": r.message["en"],
+                "cars": store.count_passports(r.variant_id),
+                **{n: counts.get(r.id, {}).get(n, 0) for n in ("done", "not_affected")},
+            }
+            for r in store.recalls()
+            if r.ended_at is None or r.ended_at >= now - timedelta(days=insights.RECENT_DAYS)
         ],
         "names": {
             "variants": {v.id: v.name for v in k.variants.values()},
@@ -1346,6 +1518,45 @@ def end_notice(notice_id: str, store: StoreDep) -> dict:
     if not store.end_notice(notice_id, datetime.now(UTC)):
         raise HTTPException(404, "there is no open notice with this id")
     return {"id": notice_id}
+
+
+Month = Annotated[str, Field(pattern=r"^20\d\d-(0[1-9]|1[0-2])$")]
+
+
+class RecallIn(BaseModel):
+    variant_id: str
+    fault_id: str
+    severity: Severity
+    message: dict[Lang, NoticeText]
+    built_from: Month | None = None
+    built_to: Month | None = None
+
+    @model_validator(mode="after")
+    def in_order(self) -> Self:
+        if self.built_from and self.built_to and self.built_from > self.built_to:
+            raise ValueError("the first month is after the last month")
+        return self
+
+
+@app.post("/brand/recalls", status_code=201, dependencies=[Depends(signed_in_brand)])
+def start_recall(body: RecallIn, store: StoreDep) -> dict:
+    """Reaches the in-car screen, fleets, service passports and workshops."""
+    _fault_of_variant(store.knowledge(), body.variant_id, body.fault_id)
+    if "en" not in body.message:
+        raise HTTPException(422, "the recall needs an English text")
+    same = (body.variant_id, body.fault_id)
+    if any(r.ended_at is None and (r.variant_id, r.fault_id) == same for r in store.recalls()):
+        raise HTTPException(409, "there is already an open recall for this fault on this car")
+    recall = Recall(id=str(uuid4()), created_at=datetime.now(UTC), **body.model_dump())
+    store.add_recall(recall)
+    return {"id": recall.id}
+
+
+@app.post("/brand/recalls/{recall_id}/end", dependencies=[Depends(signed_in_brand)])
+def end_recall(recall_id: str, store: StoreDep) -> dict:
+    if not store.end_recall(recall_id, datetime.now(UTC)):
+        raise HTTPException(404, "there is no open recall with this id")
+    return {"id": recall_id}
 
 
 class Node(BaseModel):
