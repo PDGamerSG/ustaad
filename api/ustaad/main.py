@@ -429,6 +429,8 @@ class AssessIn(BaseModel):
     dtcs: list[str] = Field(default_factory=list, max_length=60)
     symptoms: list[str] = Field(default_factory=list, max_length=40)
     """What the driver said, already matched to symptoms."""
+    trip: list[str] = Field(default_factory=list, max_length=40)
+    """Rules that matched earlier in this trip. Low boost, for example, cannot show at a stop."""
     lang: Lang = "en"
 
 
@@ -448,6 +450,8 @@ class AssessOut(BaseModel):
     dtcs: list[str]
     answers: list[Answer]
     """Checks the car has answered, so that the mechanic does not have to."""
+    trip: list[str]
+    """Send this back with the next request."""
     unknown_dtcs: list[str]
 
 
@@ -457,7 +461,7 @@ def assess(body: AssessIn, store: StoreDep, language: LanguageDep) -> AssessOut:
     k, book = store.knowledge(), load_book()
     _require([body.variant_id], k.variants, "variant")
     _require(body.symptoms, k.symptoms, "symptom")
-    car = evaluate(book, k, body.variant_id, body.samples)
+    car = evaluate(book, k, body.variant_id, body.samples, body.trip)
     codes = list(dict.fromkeys(c.upper() for c in body.dtcs))
     dtcs = [c for c in codes if c in k.dtcs]
     unknown = [c for c in codes if c not in k.dtcs]
@@ -471,6 +475,7 @@ def assess(body: AssessIn, store: StoreDep, language: LanguageDep) -> AssessOut:
         dtcs=dtcs,
         answers=car.answers,
         unknown_dtcs=unknown,
+        trip=[r.id for r in car.problems],
     )
     if not (car.problems or codes or body.symptoms):
         return result

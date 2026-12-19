@@ -151,19 +151,29 @@ class CarEvidence(BaseModel):
     answers: list[Answer]
 
 
-def evaluate(book: SignalBook, k: Knowledge, variant_id: str, samples: list[Sample]) -> CarEvidence:
-    if not samples:
-        return CarEvidence(moving=False, problems=[], symptoms=[], answers=[])
+def evaluate(
+    book: SignalBook,
+    k: Knowledge,
+    variant_id: str,
+    samples: list[Sample],
+    earlier: list[str] | None = None,
+) -> CarEvidence:
+    """`earlier` names problem rules that already matched in this trip."""
     samples = sorted(samples, key=lambda s: s.t)
     rows = {s.t: read(s, book) for s in samples}
     tags = k.variants[variant_id].tags
-    hits = [r for r in book.rules if r.applies in tags and _matches(r, samples, rows)]
+    rules = [r for r in book.rules if r.applies in tags]
+    hits = [
+        r
+        for r in rules
+        if (r.is_problem and r.id in (earlier or ())) or (samples and _matches(r, samples, rows))
+    ]
 
     answers: dict[str, Answer] = {}
     for r in sorted(hits, key=lambda r: r.answer == "yes"):  # a problem wins over "normal"
         if r.check:
             answers[r.check] = Answer(check_id=r.check, result=r.answer)
-    speed = rows[samples[-1].t].get("speed", 0)
+    speed = rows[samples[-1].t].get("speed", 0) if samples else 0
     return CarEvidence(
         moving=isinstance(speed, int | float) and speed > 0.5,
         problems=[r for r in hits if r.is_problem],
