@@ -20,13 +20,18 @@ const doors = [
     text: "Describe the problem by voice. Answer yes or no. Get the fault and the repair steps.",
   },
   {
+    href: "/car",
+    title: "I am in the car",
+    text: "The car watches its own signals, warns in one line and measures checks for the mechanic.",
+  },
+  {
     href: "/owner",
     title: "I own a car",
     text: "Find out if it is safe to drive, what may be wrong and what it should cost.",
   },
   {
     href: "/console",
-    title: "I look after the fleet or brand",
+    title: "I look after the brand",
     text: "See which faults are rising, where, and which parts each region will need.",
   },
 ];
@@ -63,9 +68,9 @@ export default function Home() {
       </section>
 
       <section className="bg-dado text-white">
-        <ul className="mx-auto grid max-w-6xl divide-y divide-white/20 px-5 sm:px-6 md:grid-cols-3 md:divide-x md:divide-y-0">
+        <ul className="mx-auto grid max-w-6xl divide-y divide-white/20 px-5 sm:px-6 md:grid-cols-2 md:divide-y-0 lg:grid-cols-4 lg:divide-x">
           {doors.map((d) => (
-            <li key={d.href} className="md:px-7 md:first:pl-0 md:last:pr-0">
+            <li key={d.href} className="md:px-5 lg:first:pl-0 lg:last:pr-0">
               <Link
                 href={d.href}
                 className="group flex h-full flex-col gap-2 rounded-md py-7 outline-none focus-visible:outline-2 focus-visible:outline-marigold md:py-10"

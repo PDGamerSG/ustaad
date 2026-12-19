@@ -3,7 +3,14 @@ import { persist } from "zustand/middleware";
 
 import type { AnswerResult } from "@/lib/api";
 
-export type JobAnswer = { check_id: string; result: AnswerResult; ask: string; ask_en: string };
+export type JobAnswer = {
+  check_id: string;
+  result: AnswerResult;
+  ask: string;
+  ask_en: string;
+  /** Measured by the car, not by the mechanic. */
+  byCar?: boolean;
+};
 export type Stage = "complaint" | "checks" | "repair" | "closed";
 
 type Job = {

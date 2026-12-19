@@ -17,6 +17,7 @@ import { useCatalog } from "@/hooks/use-api";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { useText } from "@/hooks/use-text";
 import { money, post, type Severity, type Triage } from "@/lib/api";
+import { jobLink } from "@/lib/job-link";
 import { useApp } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
@@ -48,12 +49,7 @@ export function Owner() {
   }
 
   async function share(result: Triage) {
-    const query = new URLSearchParams({
-      car: variantId,
-      s: result.symptoms.join(","),
-      d: result.dtcs.join(","),
-    });
-    const url = `${location.origin}/workshop?${query}`;
+    const url = jobLink(variantId, result.symptoms, result.dtcs);
     try {
       if (navigator.share) {
         await navigator.share({ title: "Ustaad", url });

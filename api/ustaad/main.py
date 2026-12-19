@@ -475,7 +475,7 @@ def assess(body: AssessIn, store: StoreDep, language: LanguageDep) -> AssessOut:
         dtcs=dtcs,
         answers=car.answers,
         unknown_dtcs=unknown,
-        trip=[r.id for r in car.problems],
+        trip=car.matched,
     )
     if not (car.problems or codes or body.symptoms):
         return result
@@ -489,7 +489,10 @@ def assess(body: AssessIn, store: StoreDep, language: LanguageDep) -> AssessOut:
     seen = [r.text for r in car.problems] + [k.symptoms[s].name for s in body.symptoms]
     seen += [f"{c} {k.dtcs[c].name}" for c in dtcs] + unknown
     title = seen[0] if car.problems or body.symptoms else book.code_stored
-    texts = language.localise([title, book.actions[severity], *seen], body.lang)
+    action = book.actions[severity]
+    if severity == "soon" and car.problems and car.problems[0].action:
+        action = car.problems[0].action
+    texts = language.localise([title, action, *seen], body.lang)
     result.alert = AlertOut(
         severity=severity,
         title=texts[0],

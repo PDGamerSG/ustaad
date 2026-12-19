@@ -14,6 +14,7 @@ export type Catalog = {
   languages: { id: string; name: string }[];
   variants: { id: string; model: string; name: string; planned: boolean; symptoms: string[] }[];
   symptoms: { id: string; name: string }[];
+  checks: { id: string; ask: string; ask_en: string }[];
   dtcs: { code: string; name: string }[];
   workshops: { id: string; name: string; region: string; kind: string }[];
   regions: { id: string; name: string }[];
@@ -73,6 +74,20 @@ export type Triage = {
   causes: { fault_id: string; name: string; explanation: string }[];
   cost_low: number | null;
   cost_high: number | null;
+};
+
+export type Sample = { t: number; values: Record<string, boolean | number | string> };
+
+export type Assessment = {
+  moving: boolean;
+  alert: { severity: Severity; title: string; action: string; high_voltage: boolean } | null;
+  findings: string[];
+  causes: { fault_id: string; name: string; explanation: string }[];
+  symptoms: string[];
+  dtcs: string[];
+  answers: { check_id: string; result: "yes" | "no" }[];
+  unknown_dtcs: string[];
+  trip: string[];
 };
 
 export type Insights = {
