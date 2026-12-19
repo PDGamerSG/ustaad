@@ -94,7 +94,7 @@ export class OfflineEngine {
     for (const f of b.faults) this.faults.set(f.id, f);
   }
 
-  private faultsFor(variant: string) {
+  faultsFor(variant: string) {
     const tags = this.b.tags[variant] ?? [];
     return this.b.faults.filter((f) => tags.includes(f.applies));
   }
@@ -179,18 +179,32 @@ export class OfflineEngine {
     return entropy(post) - (pYes * entropy(normalise(yes)) + (1 - pYes) * entropy(normalise(no)));
   }
 
-  private bestCheck(post: Map<string, number>, asked: Set<string>): string | null {
-    const { MIN_GAIN_BITS, SETUP_MINUTES } = this.b.limits;
+  private scoredChecks(post: Map<string, number>, asked: Set<string>): [number, string][] {
+    const { SETUP_MINUTES } = this.b.limits;
     const options = new Set<string>();
     for (const f of post.keys()) {
       for (const c of Object.keys(this.faults.get(f)?.checks ?? {})) if (!asked.has(c)) options.add(c);
     }
-    const scored: [number, string][] = [];
-    for (const c of options) {
-      const gain = this.gain(post, c);
-      if (gain >= MIN_GAIN_BITS) scored.push([gain / (SETUP_MINUTES + this.b.checks[c].minutes), c]);
-    }
-    return highest(scored);
+    return [...options].map((c): [number, string] => [
+      this.gain(post, c) / (SETUP_MINUTES + this.b.checks[c].minutes),
+      c,
+    ]);
+  }
+
+  private bestCheck(post: Map<string, number>, asked: Set<string>): string | null {
+    const { MIN_GAIN_BITS, SETUP_MINUTES } = this.b.limits;
+    const useful = this.scoredChecks(post, asked).filter(
+      ([score, c]) => score * (SETUP_MINUTES + this.b.checks[c].minutes) >= MIN_GAIN_BITS,
+    );
+    return highest(useful);
+  }
+
+  /** Every check that is left, the most useful per minute first. For practice. */
+  rankChecks(o: Observations): { id: string; value: number }[] {
+    const asked = new Set(o.answers.map((a) => a.check_id));
+    return this.scoredChecks(this.posterior(o), asked)
+      .sort(([p, c], [q, d]) => q - p || (c < d ? 1 : -1))
+      .map(([value, id]) => ({ id, value }));
   }
 
   private confirmingCheck(fault: string, asked: Set<string>): string | null {

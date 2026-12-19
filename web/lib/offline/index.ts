@@ -63,7 +63,7 @@ export async function keepApp(): Promise<void> {
     .filter((u) => u.origin === location.origin && u.pathname.startsWith("/_next/static/"))
     .map((u) => u.pathname);
   const shell = await caches.open(SHELL);
-  await Promise.all(["/workshop", "/icon.svg", ...new Set(files)].map((f) => shell.add(f)));
+  await Promise.all(["/workshop", "/practice", "/icon.svg", ...new Set(files)].map((f) => shell.add(f)));
   await navigator.serviceWorker.ready;
   useNetwork.setState({ appKept: true });
 }
@@ -88,6 +88,8 @@ export async function answerOffline(path: string, body?: unknown): Promise<unkno
   const loaded = await load(asked ?? lastLanguage());
   if (!loaded) return undefined;
   switch (url.pathname) {
+    case "/offline":
+      return loaded.bundle;
     case "/catalog":
       return loaded.bundle.catalog;
     case "/understand":
