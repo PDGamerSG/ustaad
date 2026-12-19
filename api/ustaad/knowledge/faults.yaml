@@ -189,6 +189,52 @@ faults:
         - Fit the new valve in the same flow direction.
         - Clear the codes. Check that there is no suction at warm idle.
 
+  - id: engine_oil_low
+    name: { en: "Low engine oil", hi: "इंजन ऑयल कम", ta: "இன்ஜின் ஆயில் குறைவு" }
+    owner: The engine does not have enough oil. Driving on can destroy it within minutes.
+    system: Engine
+    component: Engine oil
+    applies: petrol
+    severity: stop
+    rate: 3
+    symptoms: { oil_light: 0.92, blue_smoke: 0.3 }
+    dtcs: { P0524: 0.6 }
+    checks: { oil_below_min: 0.93, turbo_shaft_play: 0.06 }
+    repair:
+      minutes: 45
+      parts: [engine_oil]
+      tools: [Oil filter tool, Drain tray, Oil pressure gauge]
+      steps:
+        - Do not run the engine until the oil level is correct.
+        - Look for leaks at the filter, the drain plug and under the engine.
+        - Change the oil and filter. Use the grade named for this engine.
+        - Start the engine and watch the oil light. It must go off within a few seconds.
+        - If the light stays on, stop the engine and measure the oil pressure with a gauge.
+        - Check the level again after five minutes and tell the owner to check it every week.
+
+  - id: water_in_engine
+    name: { en: "Water in the engine air intake", hi: "इंजन के एयर इनटेक में पानी", ta: "இன்ஜின் ஏர் இன்டேக்கில் தண்ணீர்" }
+    owner: Water may have entered the engine. Do not try to start it, because that can break the engine.
+    system: Air intake
+    component: Air filter box
+    applies: petrol
+    severity: stop
+    rate: 1.5
+    symptoms: { drove_through_water: 0.95, crank_no_start: 0.45, rough_idle: 0.35, low_power: 0.3, white_smoke: 0.2, no_crank: 0.2 }
+    dtcs: { P0300: 0.2 }
+    checks: { air_filter_wet: 0.94, milky_oil: 0.3 }
+    repair:
+      minutes: 180
+      parts: [air_filter, engine_oil, spark_plug_set]
+      tools: [Spark plug socket, Compressed air, Compression tester]
+      steps:
+        - Do not crank the engine. Disconnect the battery.
+        - Remove the air filter and dry the box and the intake pipes.
+        - Remove all spark plugs, then turn the engine by hand to push water out.
+        - Check the oil. Change it with the filter if it looks milky.
+        - Measure compression. Low compression on one cylinder can mean a bent rod.
+        - Fit new plugs and a dry filter. Start the engine and listen for knocking.
+
   # --- turbo petrol --------------------------------------------------------
   - id: boost_hose_leak
     name: { en: "Leaking turbo hose", hi: "टर्बो होज़ में लीक", ta: "டர்போ ஹோஸில் கசிவு" }
@@ -624,6 +670,28 @@ faults:
         - Balance both front wheels on the machine.
         - Set the tyre pressure to the door label value.
         - Road test at the speed where the shake appeared.
+
+  - id: tyre_pressure_low
+    name: { en: "Low tyre pressure or puncture", hi: "टायर में हवा कम या पंचर", ta: "டயரில் காற்று குறைவு அல்லது பஞ்சர்" }
+    owner: One tyre has lost air. It can fail at high speed.
+    system: Wheels
+    component: Tyre
+    applies: all
+    severity: soon
+    rate: 7
+    symptoms: { tyre_warning: 0.93, pulls_one_side: 0.5, steering_vibration: 0.15 }
+    dtcs: {}
+    checks: { tyre_under_pressure: 0.96, tyre_edge_wear: 0.3 }
+    repair:
+      minutes: 25
+      parts: [tyre_repair_kit]
+      tools: [Tyre gauge, Soap water, Car jack]
+      steps:
+        - Fill the tyre to the value on the door label and listen for a leak.
+        - Use soap water on the tread and the valve to find the leak.
+        - Plug a small hole in the tread. Replace the tyre if the side wall is damaged.
+        - Set all four tyres and the spare to the correct pressure.
+        - Check the pressure again after ten minutes.
 
   - id: alignment_off
     name: { en: "Wheel alignment is off", hi: "व्हील अलाइनमेंट बिगड़ा है", ta: "வீல் அலைன்மென்ட் சரியில்லை" }

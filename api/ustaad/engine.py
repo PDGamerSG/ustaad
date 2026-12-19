@@ -184,7 +184,8 @@ class Engine:
         )
 
     def diagnose(self, obs: Observations) -> Diagnosis:
-        if not obs.symptoms and not obs.dtcs:
+        measured = any(a.result == "yes" for a in obs.answers)
+        if not obs.symptoms and not obs.dtcs and not measured:
             return Diagnosis(status="need_symptom", candidates=[], unknown_probability=0)
 
         post = self.posterior(obs)

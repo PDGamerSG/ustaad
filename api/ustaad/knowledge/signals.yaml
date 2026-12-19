@@ -1,0 +1,132 @@
+# What the car can tell Ustaad by itself.
+#
+# Signal names follow the COVESA Vehicle Signal Specification 6.1, so the same
+# rules work with an OBD-II adapter, a KUKSA data broker or an in-car app.
+#
+# A rule gives a symptom, or it answers a check that a mechanic would otherwise
+# do by hand. Limits are general engineering values. The manufacturer must set
+# them for each variant before use in a real car.
+
+signals:
+  speed: [Vehicle.Speed]
+  rpm: [Vehicle.Powertrain.CombustionEngine.Speed]
+  coolant: [Vehicle.Powertrain.CombustionEngine.EngineCoolant.Temperature]
+  coolant_level: [Vehicle.Powertrain.CombustionEngine.EngineCoolant.Level]
+  oil_pressure: [Vehicle.Powertrain.CombustionEngine.EngineOil.PressureStatus]
+  throttle: [Vehicle.Powertrain.CombustionEngine.TPS]
+  intake_pressure: [Vehicle.Powertrain.CombustionEngine.MAP]
+  battery: [Vehicle.LowVoltageBattery.CurrentVoltage]
+  cell_low: [Vehicle.Powertrain.TractionBattery.CellVoltage.Min]
+  cell_high: [Vehicle.Powertrain.TractionBattery.CellVoltage.Max]
+  # More than one path: the worst wheel counts.
+  pad_wear:
+    - Vehicle.Chassis.Axle.Row1.Wheel.Left.Brake.PadWear
+    - Vehicle.Chassis.Axle.Row1.Wheel.Right.Brake.PadWear
+    - Vehicle.Chassis.Axle.Row2.Wheel.Left.Brake.PadWear
+    - Vehicle.Chassis.Axle.Row2.Wheel.Right.Brake.PadWear
+  tyre_low:
+    - Vehicle.Chassis.Axle.Row1.Wheel.Left.Tire.IsPressureLow
+    - Vehicle.Chassis.Axle.Row1.Wheel.Right.Tire.IsPressureLow
+    - Vehicle.Chassis.Axle.Row2.Wheel.Left.Tire.IsPressureLow
+    - Vehicle.Chassis.Axle.Row2.Wheel.Right.Tire.IsPressureLow
+
+# when: every condition must hold in every sample of the last `seconds`.
+# swing_above compares the highest and the lowest value in that time.
+# once: one matching sample is enough.
+rules:
+  - id: oil_pressure_low
+    applies: petrol
+    seconds: 3
+    when: [{ signal: rpm, above: 500 }, { signal: oil_pressure, is: [WARNING, ALERT] }]
+    symptom: oil_light
+    text: { en: "Engine oil pressure is low", hi: "इंजन ऑयल प्रेशर कम है", ta: "இன்ஜின் ஆயில் பிரஷர் குறைவாக உள்ளது" }
+
+  - id: engine_hot
+    applies: petrol
+    seconds: 10
+    when: [{ signal: coolant, above: 112 }]
+    symptom: overheating
+    text: { en: "The engine is too hot", hi: "इंजन बहुत गरम है", ta: "இன்ஜின் மிகவும் சூடாக உள்ளது" }
+
+  - id: coolant_low
+    applies: petrol
+    seconds: 10
+    when: [{ signal: coolant_level, is: [LOW, CRITICALLY_LOW] }]
+    symptom: coolant_loss
+    text: { en: "Coolant level is low", hi: "कूलेंट कम है", ta: "கூலன்ட் குறைவாக உள்ளது" }
+
+  - id: not_charging
+    applies: petrol
+    seconds: 30
+    when: [{ signal: rpm, above: 1000 }, { signal: battery, below: 12.6 }]
+    check: charging_low
+    answer: "yes"
+    text: { en: "The battery is not charging", hi: "बैटरी चार्ज नहीं हो रही", ta: "பேட்டரி சார்ஜ் ஆகவில்லை" }
+
+  - id: charging_ok
+    applies: petrol
+    seconds: 30
+    when: [{ signal: rpm, above: 1000 }, { signal: battery, above: 13.4 }]
+    check: charging_low
+    answer: "no"
+    text: { en: "Battery charging is normal", hi: "बैटरी चार्जिंग ठीक है", ta: "பேட்டரி சார்ஜிங் சரியாக உள்ளது" }
+
+  - id: weak_crank
+    applies: petrol
+    once: true
+    when: [{ signal: rpm, above: 50 }, { signal: rpm, below: 400 }, { signal: battery, below: 9.6 }]
+    check: battery_load_fail
+    answer: "yes"
+    text: { en: "The battery was weak at the last start", hi: "पिछले स्टार्ट में बैटरी कमज़ोर थी", ta: "கடைசி ஸ்டார்ட்டில் பேட்டரி பலவீனமாக இருந்தது" }
+
+  - id: boost_low
+    applies: turbo
+    seconds: 3
+    when: [{ signal: throttle, above: 80 }, { signal: rpm, above: 2500 }, { signal: intake_pressure, below: 115 }]
+    symptom: low_power
+    text: { en: "The turbo is not building pressure", hi: "टर्बो प्रेशर नहीं बना रहा", ta: "டர்போ பிரஷர் உருவாக்கவில்லை" }
+
+  - id: idle_unstable
+    applies: petrol
+    seconds: 15
+    when: [{ signal: speed, below: 1 }, { signal: throttle, below: 5 }, { signal: rpm, above: 400 }, { signal: rpm, swing_above: 300 }]
+    symptom: rough_idle
+    text: { en: "The engine idle is not steady", hi: "इंजन का आइडल स्थिर नहीं है", ta: "இன்ஜின் ஐடில் நிலையாக இல்லை" }
+
+  - id: pads_worn
+    applies: all
+    seconds: 0
+    when: [{ signal: pad_wear, above: 85 }]
+    check: pads_thin
+    answer: "yes"
+    text: { en: "The brake pads are almost worn out", hi: "ब्रेक पैड लगभग घिस चुके हैं", ta: "பிரேக் பேட்கள் கிட்டத்தட்ட தேய்ந்துவிட்டன" }
+
+  - id: tyre_low
+    applies: all
+    seconds: 10
+    when: [{ signal: tyre_low, is: [true] }]
+    symptom: tyre_warning
+    text: { en: "A tyre is low on air", hi: "एक टायर में हवा कम है", ta: "ஒரு டயரில் காற்று குறைவாக உள்ளது" }
+
+  - id: cells_uneven
+    applies: ev
+    seconds: 30
+    when: [{ signal: speed, below: 1 }, { signal: cell_low, above: 2 }, { signal: cell_spread, above: 0.1 }]
+    check: ev_cell_spread
+    answer: "yes"
+    text: { en: "Some battery cells are weaker than the rest", hi: "बैटरी के कुछ सेल बाकी से कमज़ोर हैं", ta: "சில பேட்டரி செல்கள் மற்றவற்றை விட பலவீனமாக உள்ளன" }
+
+  - id: cells_even
+    applies: ev
+    seconds: 30
+    when: [{ signal: speed, below: 1 }, { signal: cell_low, above: 2 }, { signal: cell_spread, below: 0.03 }]
+    check: ev_cell_spread
+    answer: "no"
+    text: { en: "Battery cells are even", hi: "बैटरी के सेल बराबर हैं", ta: "பேட்டரி செல்கள் சமமாக உள்ளன" }
+
+# One short sentence for the driver. It says what to do, not what is broken.
+actions:
+  stop: { en: "Stop in a safe place and switch off.", hi: "सुरक्षित जगह रुककर गाड़ी बंद कीजिए।", ta: "பாதுகாப்பான இடத்தில் நிறுத்தி வண்டியை அணையுங்கள்." }
+  soon: { en: "Drive gently to a workshop.", hi: "आराम से वर्कशॉप तक चलाइए।", ta: "மெதுவாக வொர்க்ஷாப்புக்கு ஓட்டுங்கள்." }
+  plan: { en: "Tell the workshop at your next service.", hi: "अगली सर्विस पर वर्कशॉप को बताइए।", ta: "அடுத்த சர்வீஸில் வொர்க்ஷாப்பிடம் சொல்லுங்கள்." }
+code_stored: { en: "The car stored a fault code", hi: "गाड़ी ने फॉल्ट कोड दर्ज किया है", ta: "வண்டி ஒரு ஃபால்ட் கோடை பதிவு செய்துள்ளது" }

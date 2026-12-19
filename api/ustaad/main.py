@@ -12,9 +12,10 @@ from pydantic import AfterValidator, BaseModel, Field
 
 from ustaad import insights
 from ustaad.config import get_settings
-from ustaad.engine import Diagnosis, Engine, Observations
+from ustaad.engine import Answer, Diagnosis, Engine, Observations
 from ustaad.language import LANGUAGES, Language, Understanding
-from ustaad.models import Case, Fault, Knowledge, Outcome, Severity
+from ustaad.models import Case, Evidence, Fault, Knowledge, Outcome, Severity
+from ustaad.signals import Sample, evaluate, load_book, validate_book
 from ustaad.store.base import Store
 from ustaad.store.factory import open_store
 from ustaad.voice import Voice, VoiceError
@@ -29,6 +30,7 @@ SEVERITY_ORDER: list[Severity] = ["plan", "soon", "stop"]
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     app.state.store = open_store(settings)
+    validate_book(load_book(), app.state.store.knowledge())
     app.state.language = Language(settings)
     app.state.voice = Voice(settings)
     yield
@@ -111,6 +113,7 @@ def health(store: StoreDep, language: LanguageDep, voice: VoiceDep) -> dict:
 def catalog(store: StoreDep, language: LanguageDep, lang: Lang = "en") -> dict:
     k = store.knowledge()
     names = language.localise([s.name for s in k.symptoms.values()], lang)
+    asks = language.localise([c.ask for c in k.checks.values()], lang)
     symptom_names = dict(zip(k.symptoms, names, strict=True))
     return {
         "languages": [{"id": i, "name": n} for i, n in LANGUAGES.items()],
@@ -125,6 +128,10 @@ def catalog(store: StoreDep, language: LanguageDep, lang: Lang = "en") -> dict:
             for v in k.variants.values()
         ],
         "symptoms": [{"id": i, "name": n} for i, n in symptom_names.items()],
+        "checks": [
+            {"id": c.id, "ask": ask, "ask_en": c.ask["en"]}
+            for c, ask in zip(k.checks.values(), asks, strict=True)
+        ],
         "dtcs": [d.model_dump() for d in k.dtcs.values()],
         "workshops": [w.model_dump() for w in k.workshops.values()],
         "regions": [r.model_dump() for r in k.regions.values()],
@@ -371,6 +378,18 @@ def repair_cost(k: Knowledge, fault: Fault) -> tuple[int, int]:
     return round(low, -2), round(high, -2)
 
 
+def likely_faults(k: Knowledge, evidence: Evidence, obs: Observations) -> list[Fault]:
+    """The faults worth telling the owner about, most likely first."""
+    d = Engine(k, evidence).diagnose(obs)
+    likely = [c for c in d.candidates if c.probability >= TRIAGE_MIN_PROBABILITY][:3]
+    return [k.faults[c.fault_id] for c in likely or d.candidates[:1]]
+
+
+def worst(faults: list[Fault]) -> Severity:
+    """The worst likely cause decides. A wrong "safe to drive" is the costly mistake."""
+    return max((f.severity for f in faults), key=SEVERITY_ORDER.index, default="soon")
+
+
 @app.post("/triage")
 def triage(body: TriageIn, store: StoreDep, language: LanguageDep) -> TriageOut:
     k = store.knowledge()
@@ -379,19 +398,18 @@ def triage(body: TriageIn, store: StoreDep, language: LanguageDep) -> TriageOut:
     if not heard.symptoms and not heard.dtcs:
         return TriageOut(understood=False, symptoms=[], dtcs=[])
 
-    d = Engine(k, store.evidence()).diagnose(
-        Observations(variant_id=body.variant_id, symptoms=heard.symptoms, dtcs=heard.dtcs)
+    faults = likely_faults(
+        k,
+        store.evidence(),
+        Observations(variant_id=body.variant_id, symptoms=heard.symptoms, dtcs=heard.dtcs),
     )
-    likely = [c for c in d.candidates if c.probability >= TRIAGE_MIN_PROBABILITY][:3]
-    faults = [k.faults[c.fault_id] for c in likely or d.candidates[:1]]
     texts = language.localise([f.name for f in faults] + [f.owner for f in faults], body.lang)
     costs = [repair_cost(k, f) for f in faults]
     return TriageOut(
         understood=True,
         symptoms=heard.symptoms,
         dtcs=heard.dtcs,
-        # The worst likely cause decides. A wrong "safe to drive" is the costly mistake.
-        urgency=max((f.severity for f in faults), key=SEVERITY_ORDER.index, default="soon"),
+        urgency=worst(faults),
         high_voltage=any(f.hv for f in faults),
         causes=[
             CauseOut(fault_id=f.id, name=texts[i], explanation=texts[len(faults) + i])
@@ -400,6 +418,88 @@ def triage(body: TriageIn, store: StoreDep, language: LanguageDep) -> TriageOut:
         cost_low=min((c[0] for c in costs), default=None),
         cost_high=max((c[1] for c in costs), default=None),
     )
+
+
+# --- in the car --------------------------------------------------------------
+
+
+class AssessIn(BaseModel):
+    variant_id: str
+    samples: list[Sample] = Field(default_factory=list, max_length=600)
+    dtcs: list[str] = Field(default_factory=list, max_length=60)
+    symptoms: list[str] = Field(default_factory=list, max_length=40)
+    """What the driver said, already matched to symptoms."""
+    lang: Lang = "en"
+
+
+class AlertOut(BaseModel):
+    severity: Severity
+    title: str
+    action: str
+    high_voltage: bool
+
+
+class AssessOut(BaseModel):
+    moving: bool
+    alert: AlertOut | None
+    findings: list[str]
+    causes: list[CauseOut]
+    symptoms: list[str]
+    dtcs: list[str]
+    answers: list[Answer]
+    """Checks the car has answered, so that the mechanic does not have to."""
+    unknown_dtcs: list[str]
+
+
+@app.post("/vehicle/assess")
+def assess(body: AssessIn, store: StoreDep, language: LanguageDep) -> AssessOut:
+    """Judge the last seconds of car data. While the car moves, the reply holds no detail."""
+    k, book = store.knowledge(), load_book()
+    _require([body.variant_id], k.variants, "variant")
+    _require(body.symptoms, k.symptoms, "symptom")
+    car = evaluate(book, k, body.variant_id, body.samples)
+    codes = list(dict.fromkeys(c.upper() for c in body.dtcs))
+    dtcs = [c for c in codes if c in k.dtcs]
+    unknown = [c for c in codes if c not in k.dtcs]
+    symptoms = list(dict.fromkeys(car.symptoms + body.symptoms))
+    result = AssessOut(
+        moving=car.moving,
+        alert=None,
+        findings=[],
+        causes=[],
+        symptoms=symptoms,
+        dtcs=dtcs,
+        answers=car.answers,
+        unknown_dtcs=unknown,
+    )
+    if not (car.problems or codes or body.symptoms):
+        return result
+
+    faults = likely_faults(
+        k,
+        store.evidence(),
+        Observations(variant_id=body.variant_id, symptoms=symptoms, dtcs=dtcs, answers=car.answers),
+    )
+    severity = worst(faults)
+    seen = [r.text for r in car.problems] + [k.symptoms[s].name for s in body.symptoms]
+    seen += [f"{c} {k.dtcs[c].name}" for c in dtcs] + unknown
+    title = seen[0] if car.problems or body.symptoms else book.code_stored
+    texts = language.localise([title, book.actions[severity], *seen], body.lang)
+    result.alert = AlertOut(
+        severity=severity,
+        title=texts[0],
+        action=texts[1],
+        high_voltage=any(f.hv for f in faults),
+    )
+    if car.moving:
+        return result
+    result.findings = texts[2:]
+    about = language.localise([f.name for f in faults] + [f.owner for f in faults], body.lang)
+    result.causes = [
+        CauseOut(fault_id=f.id, name=about[i], explanation=about[len(faults) + i])
+        for i, f in enumerate(faults)
+    ]
+    return result
 
 
 # --- manufacturer console ----------------------------------------------------
