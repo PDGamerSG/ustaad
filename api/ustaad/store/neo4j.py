@@ -382,6 +382,10 @@ class Neo4jStore:
         )
         return [Case(**{**r, "closed_at": r["closed_at"].to_native()}) for r in rows]
 
+    def case(self, case_id: str) -> Case | None:
+        found = self._cases("MATCH (c:Case {id: $id})", id=case_id)
+        return found[0] if found else None
+
     def cases_since(self, since: datetime) -> list[Case]:
         return self._cases("MATCH (c:Case) WHERE c.closed_at >= $since", since=since)
 

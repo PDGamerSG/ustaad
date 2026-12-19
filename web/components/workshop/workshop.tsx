@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Complaint } from "@/components/workshop/complaint";
 import { JobCard } from "@/components/workshop/job-card";
+import { NetworkBar } from "@/components/workshop/network-bar";
 import { Question } from "@/components/workshop/question";
 import { Repair } from "@/components/workshop/repair";
 import { Found, Handover } from "@/components/workshop/result";
@@ -71,6 +72,12 @@ export function Workshop() {
     { revalidateOnFocus: false, keepPreviousData: true },
   );
 
+  // Each new screen starts at the top. Otherwise a phone stays where the last button was.
+  const checkId = diagnosis?.next_check?.id;
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [stage, checkId]);
+
   if (catalogError && !catalog) {
     return (
       <main className="mx-auto w-full max-w-6xl flex-1 p-6">
@@ -108,6 +115,7 @@ export function Workshop() {
 
   return (
     <main lang={lang} className="mx-auto flex w-full max-w-6xl flex-1 flex-col lg:px-6 lg:py-6">
+      <NetworkBar />
       {/* On a phone the pickers leave the screen once the checks begin. */}
       <div
         className={cn(
@@ -148,17 +156,21 @@ export function Workshop() {
 
 function Closed() {
   const t = useText();
-  const { fixedBefore, passportId, newJob } = useApp();
+  const { fixedBefore, passportId, queued, newJob } = useApp();
   const link = passportId && `${location.origin}/passport/${passportId}`;
   return (
     <>
       <div className="flex-1 px-5 pt-7 pb-6 sm:px-8 sm:pt-10" role="status">
         <h1 className="type-wide flex items-center gap-3 text-3xl sm:text-4xl">
           <CircleCheckBig className="size-9 shrink-0 text-dado" aria-hidden />
-          {t("saved")}
+          {t(queued ? "savedHere" : "saved")}
         </h1>
         <p className="mt-4 max-w-prose text-lg">
-          {fixedBefore ? t("savedCount", { n: fixedBefore }) : t("savedOther")}
+          {queued
+            ? t("savedHereHelp")
+            : fixedBefore
+              ? t("savedCount", { n: fixedBefore })
+              : t("savedOther")}
         </p>
         {link && (
           <a
