@@ -16,6 +16,8 @@ from ustaad.models import (
     Mechanic,
     Notice,
     Passport,
+    Recall,
+    RecallResult,
 )
 
 
@@ -48,6 +50,8 @@ class MemoryStore:
         self._passports: dict[str, Passport] = {}
         self._bookings: dict[str, Booking] = {}
         self._notices: dict[str, Notice] = {}
+        self._recalls: dict[str, Recall] = {}
+        self._recall_results: dict[tuple[str, str], RecallResult] = {}
         self._mechanics: dict[str, Mechanic] = {}
         self._fleets: dict[str, Fleet] = {}
         self._fleet_cars: dict[str, FleetCar] = {}
@@ -119,6 +123,40 @@ class MemoryStore:
                 return False
             self._notices[notice_id] = notice.model_copy(update={"ended_at": at})
             return True
+
+    def add_recall(self, recall: Recall) -> None:
+        self._recalls[recall.id] = recall
+
+    def recalls(self) -> list[Recall]:
+        return sorted(self._recalls.values(), key=lambda r: r.created_at, reverse=True)
+
+    def end_recall(self, recall_id: str, at: datetime) -> bool:
+        with self._lock:
+            recall = self._recalls.get(recall_id)
+            if recall is None or recall.ended_at is not None:
+                return False
+            self._recalls[recall_id] = recall.model_copy(update={"ended_at": at})
+            return True
+
+    def set_recall_result(self, result: RecallResult) -> None:
+        with self._lock:
+            self._recall_results[result.recall_id, result.passport_id] = result
+
+    def recall_results(self, passport_ids: list[str]) -> list[RecallResult]:
+        wanted = set(passport_ids)
+        found = [r for r in list(self._recall_results.values()) if r.passport_id in wanted]
+        return sorted(found, key=lambda r: (r.at, r.recall_id))
+
+    def recall_counts(self) -> dict[str, dict[str, int]]:
+        counts: dict[str, Counter] = defaultdict(Counter)
+        for r in list(self._recall_results.values()):
+            if not self._passports[r.passport_id].example:
+                counts[r.recall_id][r.result] += 1
+        return {recall: dict(n) for recall, n in counts.items()}
+
+    def count_passports(self, variant_id: str) -> int:
+        cars = list(self._passports.values())
+        return sum(p.variant_id == variant_id and not p.example for p in cars)
 
     def add_mechanic(self, mechanic: Mechanic) -> None:
         self._mechanics[mechanic.id] = mechanic

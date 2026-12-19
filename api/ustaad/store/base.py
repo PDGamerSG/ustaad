@@ -14,6 +14,8 @@ from ustaad.models import (
     Mechanic,
     Notice,
     Passport,
+    Recall,
+    RecallResult,
 )
 
 
@@ -56,6 +58,32 @@ class Store(Protocol):
 
     def end_notice(self, notice_id: str, at: datetime) -> bool:
         """False if there is no such open notice."""
+        ...
+
+    def add_recall(self, recall: Recall) -> None: ...
+
+    def recalls(self) -> list[Recall]:
+        """All recalls, also ended ones, newest first."""
+        ...
+
+    def end_recall(self, recall_id: str, at: datetime) -> bool:
+        """False if there is no such open recall."""
+        ...
+
+    def set_recall_result(self, result: RecallResult) -> None:
+        """One result for each car and recall. A new one replaces the old one."""
+        ...
+
+    def recall_results(self, passport_ids: list[str]) -> list[RecallResult]:
+        """Oldest first."""
+        ...
+
+    def recall_counts(self) -> dict[str, dict[str, int]]:
+        """By recall id: how many cars have each result. Without example cars."""
+        ...
+
+    def count_passports(self, variant_id: str) -> int:
+        """Cars of this variant that Ustaad knows. Without example cars."""
         ...
 
     def add_mechanic(self, mechanic: Mechanic) -> None: ...

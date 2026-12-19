@@ -143,6 +143,8 @@ class Passport(BaseModel):
     id: str
     variant_id: str
     created_at: datetime
+    example: bool = False
+    """Made for the example fleet. Such cars do not count in the numbers of a recall."""
 
 
 BookingStatus = Literal["waiting", "part_ready", "part_ordered", "arrived"]
@@ -160,6 +162,8 @@ class Booking(BaseModel):
     checks: dict[str, Literal["yes", "no"]] = Field(default_factory=dict)
     """Checks that the car has measured."""
     passport_id: str | None = None
+    recall_id: str | None = None
+    """Set if the car comes because of a recall."""
     status: BookingStatus = "waiting"
     created_at: datetime
 
@@ -203,6 +207,31 @@ class Notice(BaseModel):
     message: Text
     created_at: datetime
     ended_at: datetime | None = None
+
+
+class Recall(BaseModel):
+    """Work that the manufacturer asks for on every car of a model, or of some build months."""
+
+    id: str
+    variant_id: str
+    fault_id: str
+    severity: Severity
+    message: Text
+    built_from: str | None = None
+    built_to: str | None = None
+    """Months such as 2026-03, both included."""
+    created_at: datetime
+    ended_at: datetime | None = None
+
+
+class RecallResult(BaseModel):
+    """What a workshop recorded for one car."""
+
+    recall_id: str
+    passport_id: str
+    workshop_id: str
+    result: Literal["done", "not_affected"]
+    at: datetime
 
 
 class Evidence(BaseModel):

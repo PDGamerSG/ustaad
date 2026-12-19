@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { MessageFields, readyMessage, type Texts } from "@/components/console/message-fields";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -11,18 +12,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Textarea } from "@/components/ui/textarea";
 import { ApiError, post } from "@/lib/api";
 
 export type NoticeTarget = { variantId: string; faultId: string; car: string; fault: string };
 
-const LANGUAGES = [
-  { id: "en", label: "English", placeholder: "Example: Check the lower clamp first." },
-  { id: "hi", label: "Hindi (optional)", placeholder: "उदाहरण: पहले नीचे वाला क्लैम्प देखिए।" },
-  { id: "ta", label: "Tamil (optional)", placeholder: "உதாரணம்: முதலில் கீழ் கிளாம்பைப் பாருங்கள்." },
-];
-const MIN = 5;
-const MAX = 300;
+const EXAMPLES = {
+  en: "Example: Check the lower clamp first.",
+  hi: "उदाहरण: पहले नीचे वाला क्लैम्प देखिए।",
+  ta: "உதாரணம்: முதலில் கீழ் கிளாம்பைப் பாருங்கள்.",
+};
 
 type Props = { target: NoticeTarget | null; onClose: () => void; onSent: () => void };
 
@@ -37,13 +35,9 @@ export function NoticeDialog({ target, onClose, onSent }: Props) {
 }
 
 function NoticeForm({ target, onClose, onSent }: Props & { target: NoticeTarget }) {
-  const [texts, setTexts] = useState<Record<string, string>>({});
+  const [texts, setTexts] = useState<Texts>({});
   const [busy, setBusy] = useState(false);
-  const filled = Object.entries(texts)
-    .map(([lang, text]) => [lang, text.trim()])
-    .filter(([, text]) => text);
-  const ready =
-    (texts.en ?? "").trim().length >= MIN && filled.every(([, text]) => text.length >= MIN);
+  const message = readyMessage(texts);
 
   async function send() {
     setBusy(true);
@@ -51,7 +45,7 @@ function NoticeForm({ target, onClose, onSent }: Props & { target: NoticeTarget 
       await post("/brand/notices", {
         variant_id: target.variantId,
         fault_id: target.faultId,
-        message: Object.fromEntries(filled),
+        message,
       });
       toast.success("Notice sent");
       onSent();
@@ -80,25 +74,8 @@ function NoticeForm({ target, onClose, onSent }: Props & { target: NoticeTarget 
           void send();
         }}
       >
-        {LANGUAGES.map((l) => (
-          <div key={l.id} className="grid gap-1">
-            <label htmlFor={`notice-${l.id}`} className="text-sm text-muted-foreground">
-              {l.label}
-            </label>
-            <Textarea
-              id={`notice-${l.id}`}
-              lang={l.id}
-              rows={2}
-              maxLength={MAX}
-              required={l.id === "en"}
-              placeholder={l.placeholder}
-              value={texts[l.id] ?? ""}
-              onChange={(e) => setTexts({ ...texts, [l.id]: e.target.value })}
-              className="resize-none bg-card text-base md:text-base"
-            />
-          </div>
-        ))}
-        <Button type="submit" disabled={!ready || busy} className="h-12 text-base font-semibold">
+        <MessageFields id="notice" texts={texts} examples={EXAMPLES} onChange={setTexts} />
+        <Button type="submit" disabled={!message || busy} className="h-12 text-base font-semibold">
           Send notice
         </Button>
       </form>

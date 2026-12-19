@@ -19,6 +19,8 @@ from ustaad.models import (
     Mechanic,
     Notice,
     Passport,
+    Recall,
+    RecallResult,
 )
 
 EVIDENCE_TTL_SECONDS = 60
@@ -42,6 +44,7 @@ CONSTRAINTS = [
     "CREATE CONSTRAINT IF NOT EXISTS FOR (n:Passport) REQUIRE n.id IS UNIQUE",
     "CREATE CONSTRAINT IF NOT EXISTS FOR (n:Booking) REQUIRE n.id IS UNIQUE",
     "CREATE CONSTRAINT IF NOT EXISTS FOR (n:Notice) REQUIRE n.id IS UNIQUE",
+    "CREATE CONSTRAINT IF NOT EXISTS FOR (n:Recall) REQUIRE n.id IS UNIQUE",
     "CREATE CONSTRAINT IF NOT EXISTS FOR (n:Mechanic) REQUIRE n.id IS UNIQUE",
     "CREATE CONSTRAINT IF NOT EXISTS FOR (n:Mechanic) REQUIRE n.link IS UNIQUE",
     "CREATE CONSTRAINT IF NOT EXISTS FOR (n:Fleet) REQUIRE n.id IS UNIQUE",
@@ -417,14 +420,16 @@ class Neo4jStore:
     def add_passport(self, passport: Passport) -> None:
         self._write(
             """MATCH (v:Variant {id: $variant_id})
-            CREATE (p:Passport {id: $id, created_at: $created_at})-[:FOR]->(v)""",
+            CREATE (p:Passport {id: $id, created_at: $created_at, example: $example})
+            CREATE (p)-[:FOR]->(v)""",
             **passport.model_dump(),
         )
 
     def passport(self, passport_id: str) -> Passport | None:
         rows = self._read(
             "MATCH (p:Passport {id: $id})-[:FOR]->(v:Variant) "
-            "RETURN p.id AS id, v.id AS variant_id, p.created_at AS created_at",
+            "RETURN p.id AS id, v.id AS variant_id, p.created_at AS created_at, "
+            "coalesce(p.example, false) AS example",
             id=passport_id,
         )
         if not rows:
@@ -443,7 +448,7 @@ class Neo4jStore:
             """MATCH (w:Workshop {id: $workshop_id}) MATCH (v:Variant {id: $variant_id})
             CREATE (b:Booking {id: $id, code: $code, status: $status, created_at: $created_at,
                                symptoms: $symptoms, dtcs: $dtcs, checks_json: $checks,
-                               passport_id: $passport_id})
+                               passport_id: $passport_id, recall_id: $recall_id})
             CREATE (b)-[:AT]->(w) CREATE (b)-[:FOR]->(v)""",
             **row,
         )
@@ -455,7 +460,8 @@ class Neo4jStore:
             MATCH (b)-[:AT]->(w:Workshop) MATCH (b)-[:FOR]->(v:Variant)
             RETURN b.id AS id, b.code AS code, w.id AS workshop_id, v.id AS variant_id,
                    b.symptoms AS symptoms, b.dtcs AS dtcs, b.checks_json AS checks,
-                   b.passport_id AS passport_id, b.status AS status, b.created_at AS created_at
+                   b.passport_id AS passport_id, b.recall_id AS recall_id, b.status AS status,
+                   b.created_at AS created_at
             ORDER BY created_at""",
             **params,
         )
@@ -528,6 +534,87 @@ class Neo4jStore:
             database_=self._db,
         )
         return bool(records)
+
+    # --- recalls ---------------------------------------------------------
+
+    def add_recall(self, recall: Recall) -> None:
+        self._write(
+            """MATCH (v:Variant {id: $variant_id}) MATCH (f:Fault {id: $fault_id})
+            CREATE (r:Recall {id: $id, severity: $severity, message_json: $message,
+                              built_from: $built_from, built_to: $built_to,
+                              created_at: $created_at})
+            CREATE (r)-[:FOR]->(v) CREATE (r)-[:ABOUT]->(f)""",
+            **{
+                **recall.model_dump(exclude={"ended_at"}),
+                "message": json.dumps(recall.message, ensure_ascii=False),
+            },
+        )
+
+    def recalls(self) -> list[Recall]:
+        rows = self._read(
+            """MATCH (v:Variant)<-[:FOR]-(r:Recall)-[:ABOUT]->(f:Fault)
+            RETURN r.id AS id, v.id AS variant_id, f.id AS fault_id, r.severity AS severity,
+                   r.message_json AS message, r.built_from AS built_from, r.built_to AS built_to,
+                   r.created_at AS created_at, r.ended_at AS ended_at
+            ORDER BY created_at DESC"""
+        )
+        return [
+            Recall(
+                **{
+                    **r,
+                    "message": json.loads(r["message"]),
+                    "created_at": r["created_at"].to_native(),
+                    "ended_at": r["ended_at"] and r["ended_at"].to_native(),
+                }
+            )
+            for r in rows
+        ]
+
+    def end_recall(self, recall_id: str, at: datetime) -> bool:
+        records, _, _ = self._driver.execute_query(
+            "MATCH (r:Recall {id: $id}) WHERE r.ended_at IS NULL SET r.ended_at = $at "
+            "RETURN r.id AS id",
+            id=recall_id,
+            at=at,
+            database_=self._db,
+        )
+        return bool(records)
+
+    def set_recall_result(self, result: RecallResult) -> None:
+        self._write(
+            """MATCH (p:Passport {id: $passport_id}) MATCH (r:Recall {id: $recall_id})
+            MERGE (p)-[s:SETTLED]->(r)
+            SET s.result = $result, s.workshop_id = $workshop_id, s.at = $at""",
+            **result.model_dump(),
+        )
+
+    def recall_results(self, passport_ids: list[str]) -> list[RecallResult]:
+        rows = self._read(
+            """MATCH (p:Passport)-[s:SETTLED]->(r:Recall) WHERE p.id IN $ids
+            RETURN r.id AS recall_id, p.id AS passport_id, s.workshop_id AS workshop_id,
+                   s.result AS result, s.at AS at
+            ORDER BY at, recall_id""",
+            ids=passport_ids,
+        )
+        return [RecallResult(**{**r, "at": r["at"].to_native()}) for r in rows]
+
+    def recall_counts(self) -> dict[str, dict[str, int]]:
+        rows = self._read(
+            """MATCH (p:Passport)-[s:SETTLED]->(r:Recall) WHERE NOT coalesce(p.example, false)
+            RETURN r.id AS id, s.result AS result, count(*) AS n"""
+        )
+        counts: dict[str, dict[str, int]] = {}
+        for r in rows:
+            counts.setdefault(r["id"], {})[r["result"]] = r["n"]
+        return counts
+
+    def count_passports(self, variant_id: str) -> int:
+        [row] = self._read(
+            """MATCH (p:Passport)-[:FOR]->(:Variant {id: $id})
+            WHERE NOT coalesce(p.example, false) RETURN count(p) AS n""",
+            id=variant_id,
+        )
+        return row["n"]
 
     # --- mechanics -------------------------------------------------------
 

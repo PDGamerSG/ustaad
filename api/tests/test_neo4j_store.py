@@ -7,7 +7,17 @@ import pytest
 
 from ustaad.demo_cases import generate
 from ustaad.knowledge import load_seed
-from ustaad.models import Booking, Case, Fleet, FleetCar, Mechanic, Notice, Passport
+from ustaad.models import (
+    Booking,
+    Case,
+    Fleet,
+    FleetCar,
+    Mechanic,
+    Notice,
+    Passport,
+    Recall,
+    RecallResult,
+)
 from ustaad.store.memory import MemoryStore
 from ustaad.store.neo4j import Neo4jStore
 
@@ -211,3 +221,49 @@ def test_fleets_match_the_memory_store(graph):
         store.forget_fleet("fleet")
         assert store.fleet("fleet") is None and store.fleet_car(key="key-1") is None
         assert store.passport("fleet-pass-1") is not None
+
+
+def test_recalls_match_the_memory_store(graph):
+    now = datetime.now(UTC)
+    memory = MemoryStore()
+    for store in (graph, memory):
+        for i, example in enumerate([False, False, True]):
+            store.add_passport(
+                Passport(
+                    id=f"recall-pass-{i}",
+                    variant_id="kiger-ev",
+                    created_at=now,
+                    example=example,
+                )
+            )
+        for i in (1, 2):
+            store.add_recall(
+                Recall(
+                    id=f"recall-{i}",
+                    variant_id="kiger-ev",
+                    fault_id="battery_weak",
+                    severity="soon",
+                    message={"en": "Check it.", "hi": "जाँचिए।"},
+                    built_from="2026-03" if i == 1 else None,
+                    created_at=now + timedelta(minutes=i),
+                )
+            )
+        for i, result in [(0, "not_affected"), (0, "done"), (1, "done"), (2, "done")]:
+            store.set_recall_result(
+                RecallResult(
+                    recall_id="recall-1",
+                    passport_id=f"recall-pass-{i}",
+                    workshop_id="ws-tn-1",
+                    result=result,
+                    at=now + timedelta(minutes=i),
+                )
+            )
+        assert store.end_recall("recall-2", now)
+        assert not store.end_recall("recall-2", now)
+        assert store.recall_counts() == {"recall-1": {"done": 2}}
+        assert store.count_passports("kiger-ev") == 2
+    assert graph.recalls() == memory.recalls()
+    ids = ["recall-pass-0", "recall-pass-2"]
+    assert graph.recall_results(ids) == memory.recall_results(ids)
+    assert graph.passport("recall-pass-2") == memory.passport("recall-pass-2")
+    assert len(graph.recall_results(ids)) == 2

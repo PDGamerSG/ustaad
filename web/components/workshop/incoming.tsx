@@ -84,6 +84,13 @@ export function Incoming({ catalog }: { catalog: Catalog }) {
                 {t("incomingHv")}
               </p>
             )}
+            {car.recall && (
+              <div className="mt-2 border-l-4 border-dado pl-3">
+                <p className="text-sm text-muted-foreground">{t("recall")}</p>
+                <p className="font-semibold">{car.recall.message}</p>
+                <p className="text-muted-foreground">{car.recall.parts.join(", ")}</p>
+              </div>
+            )}
             <ul className="mt-2 divide-y divide-border">
               {car.expected.map((e) => (
                 <li key={e.name} className="py-2">

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { ago } from "@/lib/time";
+import { ago, month } from "@/lib/time";
 
 const now = Date.parse("2026-12-19T12:00:00Z");
 
@@ -17,4 +17,9 @@ it.each([
 it("speaks the chosen language", () => {
   expect(ago("2026-12-14T11:00:00Z", now, "hi")).toContain("दिन");
   expect(ago("2026-12-14T11:00:00Z", now, "ta")).toContain("நாட்");
+});
+
+it("names a month", () => {
+  expect(month("2026-03", "en")).toBe("March 2026");
+  expect(month("2026-12", "hi")).toContain("दिसंबर");
 });

@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { FleetLine, JoinFleet } from "@/components/car/fleet-link";
 import { LanguageSelect } from "@/components/language-select";
 import { MicButton } from "@/components/mic-button";
+import { hasMonths, RecallCard } from "@/components/recall-card";
 import { SelectField } from "@/components/select-field";
 import { SendToWorkshop } from "@/components/send-to-workshop";
 import { severityIcon } from "@/components/severity";
@@ -16,6 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useCatalog } from "@/hooks/use-api";
 import { useCar } from "@/hooks/use-car";
 import { useHydrated } from "@/hooks/use-hydrated";
+import { useRecalls } from "@/hooks/use-recalls";
 import { useText } from "@/hooks/use-text";
 import { useSpeak } from "@/hooks/use-voice";
 import { type Assessment, post, type Sample, type Severity, type Understanding } from "@/lib/api";
@@ -51,8 +53,23 @@ function Screen() {
   const { result, latest, link, say, clear } = useCar({ variantId: carId, scenario, driving });
   const { speak } = useSpeak();
 
-  const alert = result?.alert ?? null;
   const moving = result?.moving ?? false;
+  const fleetKey = useApp((s) => s.fleetCar?.key ?? null);
+  const { recalls } = useRecalls({ variantId: carId, fleetKey });
+  const [hidden, setHidden] = useState<string[]>([]);
+  const open = recalls.filter((r) => !hidden.includes(r.id));
+  // While driving only one kind of recall may speak: every car of this model must stop.
+  const mustStop = open.find((r) => r.severity === "stop" && !hasMonths(r));
+  const alert =
+    result?.alert ??
+    (mustStop
+      ? {
+          severity: mustStop.severity,
+          title: t("recallStop"),
+          action: t("stopHelp"),
+          high_voltage: mustStop.high_voltage,
+        }
+      : null);
   const spokenLine = alert && `${alert.title}. ${alert.action}`;
   useEffect(() => {
     if (spokenLine) void speak(spokenLine);
@@ -88,7 +105,30 @@ function Screen() {
 
       <div className="grid flex-1 gap-4 px-5 pb-5 sm:px-8 lg:grid-cols-[1fr_24rem]">
         <div className="flex min-w-0 flex-col gap-4">
-          <Status alert={alert} moving={moving} waiting={!result && link !== "off"} />
+          {(alert || moving || open.length === 0) && (
+            <Status alert={alert} moving={moving} waiting={!result && link !== "off"} />
+          )}
+          {!moving &&
+            open.map((r) => (
+              <RecallCard key={r.id} recall={r} className="rounded-2xl p-6">
+                <p className="mt-2 font-semibold">{t("recallFree")}</p>
+                <SendToWorkshop
+                  className="mt-4"
+                  variantId={carId}
+                  symptoms={[]}
+                  dtcs={[]}
+                  recallId={r.id}
+                  fleetKey={fleetKey}
+                />
+                <button
+                  type="button"
+                  onClick={() => setHidden([...hidden, r.id])}
+                  className="mt-3 min-h-11 rounded-md font-semibold underline underline-offset-4 outline-none focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  {t("recallHide")}
+                </button>
+              </RecallCard>
+            ))}
           {!moving && result?.alert && <Details result={result} />}
         </div>
         <div className="flex flex-col gap-4">
@@ -266,6 +306,7 @@ function HandOver({
   onClear: () => void;
 }) {
   const t = useText();
+  const fleetKey = useApp((s) => s.fleetCar?.key ?? null);
   const link = jobLink(carId, result.symptoms, result.dtcs, result.answers);
   return (
     <section className="rounded-2xl bg-white p-5 text-foreground">
@@ -281,6 +322,7 @@ function HandOver({
         symptoms={result.symptoms}
         dtcs={result.dtcs}
         answers={result.answers}
+        fleetKey={fleetKey}
       />
       {result.answers.length > 0 && (
         <p className="mt-3 text-muted-foreground">

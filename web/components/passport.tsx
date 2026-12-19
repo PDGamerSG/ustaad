@@ -1,11 +1,12 @@
 "use client";
 
-import { BadgeCheck, CircleHelp, Printer, TriangleAlert, Wrench } from "lucide-react";
+import { BadgeCheck, CircleHelp, FileText, Printer, TriangleAlert, Wrench } from "lucide-react";
 import Link from "next/link";
 import useSWR from "swr";
 
 import { ApiProblem } from "@/components/api-problem";
 import { LanguageSelect } from "@/components/language-select";
+import { OpenRecalls } from "@/components/recall-card";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useHydrated } from "@/hooks/use-hydrated";
@@ -48,6 +49,12 @@ export function Passport({ id }: { id: string }) {
     );
   }
 
+  const date = (iso: string) =>
+    new Date(iso).toLocaleDateString(`${lang === "od" ? "or" : lang}-IN`, {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
   return (
     <main lang={lang} className="mx-auto w-full max-w-3xl flex-1 px-5 py-8 sm:py-12">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -60,7 +67,34 @@ export function Passport({ id }: { id: string }) {
 
       <Verdict data={data} />
 
-      <h2 className="mt-10 text-2xl font-bold">{t("passportJobs")}</h2>
+      <OpenRecalls
+        className="mt-6 print:hidden"
+        variantId={data.variant_id}
+        passportId={data.id}
+      />
+
+      {data.recalls_done.length > 0 && (
+        <section className="mt-10">
+          <h2 className="text-2xl font-bold">{t("recalls")}</h2>
+          <ul className="mt-2 divide-y divide-border border-y border-border">
+            {data.recalls_done.map((r) => (
+              <li key={r.id} className="py-3">
+                <p className="text-lg font-semibold">{r.fault}</p>
+                <p className="font-semibold text-dado">
+                  {t(r.result === "done" ? "recallResultDone" : "recallResultOther")}
+                </p>
+                <p className="text-muted-foreground">
+                  {r.workshop}, {date(r.date)}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {data.jobs.length > 0 && (
+        <h2 className="mt-10 text-2xl font-bold">{t("passportJobs")}</h2>
+      )}
       <ol className="mt-2">
         {data.jobs.map((job) => {
           const drop = data.odometer_drops.find((d) => d.case_id === job.id);
@@ -68,11 +102,7 @@ export function Passport({ id }: { id: string }) {
             <li key={job.id} className="grid gap-x-6 border-t border-border py-4 sm:grid-cols-[9rem_1fr]">
               <div className="text-muted-foreground">
                 <time dateTime={job.date}>
-                  {new Date(job.date).toLocaleDateString(`${lang === "od" ? "or" : lang}-IN`, {
-                    day: "numeric",
-                    month: "short",
-                    year: "numeric",
-                  })}
+                  {date(job.date)}
                 </time>
                 {job.odometer_km !== null && (
                   <p className={cn("tabular-nums", drop && "font-semibold text-destructive")}>
@@ -133,8 +163,10 @@ export function Passport({ id }: { id: string }) {
 function Verdict({ data }: { data: PassportData }) {
   const t = useText();
   const clear = data.status === "clear";
-  const Icon = clear ? BadgeCheck : TriangleAlert;
+  const empty = data.status === "empty";
+  const Icon = clear ? BadgeCheck : empty ? FileText : TriangleAlert;
   const problems = [
+    ...data.recalls.map((r) => t("recallNotDone", { name: r.fault })),
     ...data.odometer_drops.map((d) =>
       t("odometerDrop", { before: km(d.before_km), after: km(d.after_km) }),
     ),
@@ -145,14 +177,20 @@ function Verdict({ data }: { data: PassportData }) {
     <section
       className={cn(
         "mt-7 rounded-xl p-6",
-        clear ? "bg-dado text-white" : "bg-marigold text-foreground",
+        clear
+          ? "bg-dado text-white"
+          : empty
+            ? "bg-card ring-1 ring-border"
+            : "bg-marigold text-foreground",
       )}
     >
       <h2 className="type-wide flex items-center gap-3 text-2xl sm:text-3xl">
         <Icon className="size-8 shrink-0" aria-hidden />
-        {t(clear ? "passportClear" : "passportCheck")}
+        {t(clear ? "passportClear" : empty ? "passportEmpty" : "passportCheck")}
       </h2>
-      <p className="mt-2 text-lg">{t("passportCount", { n: data.confirmed_repairs })}</p>
+      {!empty && (
+        <p className="mt-2 text-lg">{t("passportCount", { n: data.confirmed_repairs })}</p>
+      )}
       {problems.length > 0 && (
         <ul className="mt-3 list-disc space-y-1 pl-5 text-lg">
           {problems.map((p) => (
