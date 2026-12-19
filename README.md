@@ -51,10 +51,10 @@ Copy `.env.example` to `.env` and fill in what you have.
 | `GNANI_API_KEY` | Second choice for speech recognition |
 | `WORKSHOP_CODES`, `SECRET_KEY` | Real sign-in codes for workshops instead of the demo code |
 
-Then store the repair steps in the languages you need. This runs once and the result can be corrected by hand:
+Hindi and Tamil repair steps are included. Store them in the other languages you need. This runs once and the result can be corrected by hand:
 
 ```bash
-cd api && uv run python -m ustaad.translate_seed hi ta te
+cd api && uv run python -m ustaad.translate_seed te kn ml
 ```
 
 ## How it decides
@@ -76,7 +76,7 @@ On 6000 simulated cars: 89% right fault, 2% wrong, 9% sent to the hotline. A mec
 - Workshops book no real parts. "Part is ready" is a button that a person presses, and there is no link to a stock system yet.
 - Job history in the console is synthetic. One cluster is planted to show how the radar works.
 - Prices are illustrative.
-- Hindi and Tamil text needs a review by a native speaker.
+- All repair text is stored in Hindi and Tamil, so both work without a key. Tests check that numbers and warnings survive, but a native-speaking technician still has to review the wording before field use.
 - Without `WORKSHOP_CODES` every workshop accepts the demo code 1234. Set real codes and a `SECRET_KEY` before others can reach the app, because closed jobs change what the graph learns.
 
 ## Layout
