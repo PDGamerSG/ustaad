@@ -9,6 +9,7 @@ import useSWRMutation from "swr/mutation";
 import { ApiProblem } from "@/components/api-problem";
 import { LanguageSelect } from "@/components/language-select";
 import { MicButton } from "@/components/mic-button";
+import { NoiseCheck } from "@/components/noise-check";
 import { SelectField } from "@/components/select-field";
 import { SendToWorkshop } from "@/components/send-to-workshop";
 import { severityIcon } from "@/components/severity";
@@ -41,7 +42,7 @@ export function Owner() {
   const fromPassport = params.get("car");
   const passportId = fromPassport === variantId ? params.get("p") : null;
   const [text, setText] = useState("");
-  const [lights, setLights] = useState<string[]>([]);
+  const [signs, setSigns] = useState<string[]>([]);
   const { data: catalog, error: catalogError, mutate } = useCatalog(lang);
   const linkedCar = catalog?.variants.find((v) => v.id === fromPassport)?.id;
   useEffect(() => {
@@ -53,16 +54,16 @@ export function Owner() {
     { throwOnError: false },
   );
 
-  function ask(said: string, symptoms = lights) {
+  function ask(said: string, symptoms = signs) {
     const clean = said.trim();
     if (!clean && symptoms.length === 0) return;
     setText(clean);
     void trigger({ text: clean, symptoms, variant_id: variantId, lang });
   }
 
-  function toggleLight(id: string) {
-    const next = lights.includes(id) ? lights.filter((l) => l !== id) : [...lights, id];
-    setLights(next);
+  function toggleSign(id: string) {
+    const next = signs.includes(id) ? signs.filter((l) => l !== id) : [...signs, id];
+    setSigns(next);
     if (next.length || text.trim()) ask(text, next);
     else reset();
   }
@@ -116,7 +117,7 @@ export function Owner() {
             options={catalog.variants.map((v) => ({ value: v.id, label: v.name }))}
             onChange={(id) => {
               set({ variantId: id });
-              setLights([]);
+              setSigns([]);
               reset();
             }}
           />
@@ -147,9 +148,20 @@ export function Owner() {
       <WarningLights
         className="mt-6"
         known={catalog.variants.find((v) => v.id === variantId)?.symptoms ?? []}
-        chosen={lights}
-        onToggle={toggleLight}
+        chosen={signs}
+        onToggle={toggleSign}
       />
+      <NoiseCheck
+        className="mt-4"
+        known={catalog.variants.find((v) => v.id === variantId)?.symptoms ?? []}
+        onSymptom={(id) => !signs.includes(id) && toggleSign(id)}
+      />
+      {signs.length > 0 && (
+        <p className="mt-4 text-lg">
+          {t("reported")}:{" "}
+          {signs.map((id) => catalog.symptoms.find((s) => s.id === id)?.name ?? id).join(", ")}
+        </p>
+      )}
 
       <div aria-live="polite" className="mt-8">
         {isMutating && <Skeleton className="h-40 w-full" />}
