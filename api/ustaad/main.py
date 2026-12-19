@@ -11,7 +11,7 @@ from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import AfterValidator, AwareDatetime, BaseModel, Field
 
-from ustaad import insights, notices, offline, skills
+from ustaad import fleet, insights, notices, offline, skills
 from ustaad.auth import BRAND, TOKEN_SECONDS, Auth, TooManyAttempts
 from ustaad.config import get_settings
 from ustaad.engine import Answer, Diagnosis, Engine, Observations
@@ -21,6 +21,8 @@ from ustaad.models import (
     BookingStatus,
     Case,
     Fault,
+    Fleet,
+    FleetCar,
     Knowledge,
     Mechanic,
     Notice,
@@ -40,6 +42,7 @@ BOOKING_DAYS = 7
 MAX_OFFLINE_DAYS = 30
 MAX_OPEN_BOOKINGS = 50
 MAX_MECHANICS = 100
+MAX_FLEET_CARS = 100
 # No letters or digits that look or sound alike on the phone.
 CODE_LETTERS = "ACDEFHJKLMNPRTUVWXY34679"
 LABOUR_PER_HOUR = 700  # illustrative, in rupees
@@ -745,7 +748,7 @@ def repair_cost(k: Knowledge, fault: Fault) -> tuple[int, int]:
     parts = [k.parts[p] for p in fault.repair.parts]
     low = labour + sum(p.reman_price or p.price for p in parts)
     high = labour + sum(p.price for p in parts)
-    return round(low, -2), round(high, -2)
+    return round(low / 100) * 100, round(high / 100) * 100
 
 
 @app.post("/triage")
@@ -793,6 +796,8 @@ class AssessIn(BaseModel):
     """What the driver said, already matched to symptoms."""
     trip: list[str] = Field(default_factory=list, max_length=40)
     """Rules that matched earlier in this trip. Low boost, for example, cannot show at a stop."""
+    fleet_key: str | None = Field(default=None, max_length=64)
+    """Set if the car belongs to a fleet. The fleet then sees the problems of the car."""
     lang: Lang = "en"
 
 
@@ -815,6 +820,8 @@ class AssessOut(BaseModel):
     trip: list[str]
     """Send this back with the next request."""
     unknown_dtcs: list[str]
+    in_fleet: bool = False
+    """The fleet has received the state of this car."""
 
 
 @app.post("/vehicle/assess")
@@ -838,6 +845,8 @@ def assess(body: AssessIn, store: StoreDep, language: LanguageDep) -> AssessOut:
         answers=car.answers,
         unknown_dtcs=unknown,
         trip=car.matched,
+        in_fleet=body.fleet_key is not None
+        and _tell_fleet(store, body, symptoms, dtcs, unknown, car.answers),
     )
     if not (car.problems or codes or body.symptoms):
         return result
@@ -945,7 +954,12 @@ def book(body: BookingIn, store: StoreDep) -> BookingOut:
         raise HTTPException(422, "say what is wrong with the car first")
     if body.passport_id and store.passport(body.passport_id) is None:
         raise HTTPException(404, "this service passport does not exist")
-    waiting = store.open_bookings(body.workshop_id, _since())
+    booking = _make_booking(store, checks=checks, **body.model_dump(exclude={"answers"}))
+    return BookingOut(**_booking_out(k, booking))
+
+
+def _make_booking(store: Store, *, workshop_id: str, **car) -> Booking:
+    waiting = store.open_bookings(workshop_id, _since())
     if len(waiting) >= MAX_OPEN_BOOKINGS:
         raise HTTPException(429, "this workshop has too many cars on the way")
 
@@ -955,12 +969,12 @@ def book(body: BookingIn, store: StoreDep) -> BookingOut:
     booking = Booking(
         id=token_urlsafe(16),
         code=code,
+        workshop_id=workshop_id,
         created_at=datetime.now(UTC),
-        checks=checks,
-        **body.model_dump(exclude={"answers"}),
+        **car,
     )
     store.add_booking(booking)
-    return BookingOut(**_booking_out(k, booking))
+    return booking
 
 
 @app.get("/bookings/{booking_id}")
@@ -1020,6 +1034,258 @@ def update_booking(
     store.set_booking_status(booking_id, body.status)
     changed = booking.model_copy(update={"status": body.status})
     return BookingOut(**_booking_out(store.knowledge(), changed))
+
+
+# --- fleets ------------------------------------------------------------------
+
+
+def _open_problems(store: Store, car: FleetCar) -> FleetCar:
+    """The car without problems that a workshop has repaired since."""
+    if car.since and fleet.repaired(car, store.passport_cases(car.passport_id)):
+        return fleet.cleared(car)
+    return car
+
+
+def _tell_fleet(
+    store: Store,
+    body: AssessIn,
+    symptoms: list[str],
+    dtcs: list[str],
+    unknown: list[str],
+    answers: list[Answer],
+) -> bool:
+    car = store.fleet_car(key=body.fleet_key)
+    if car is None or car.variant_id != body.variant_id:
+        return False
+    now, before = datetime.now(UTC), _open_problems(store, car)
+    after = fleet.report(before, symptoms, dtcs, unknown, answers, now)
+    if before is not car or fleet.worth_writing(car, after):
+        store.save_fleet_car(after)
+    return True
+
+
+class FleetIn(BaseModel):
+    name: str = Field(default="", max_length=60)
+    example: bool = False
+    """Fill the board with made-up cars."""
+
+
+class FleetMade(BaseModel):
+    id: str
+
+
+class FleetCarIn(BaseModel):
+    label: str = Field(min_length=1, max_length=30)
+    variant_id: str
+
+
+class FleetCarMade(BaseModel):
+    id: str
+    label: str
+    key: str
+    """Given once. The car needs it to report."""
+
+
+class FleetCarOut(BaseModel):
+    id: str
+    label: str
+    variant_id: str
+    car: str
+    passport_id: str
+    status: fleet.Status
+    since: datetime | None
+    seen_at: datetime | None
+    high_voltage: bool = False
+    signs: list[str] = []
+    causes: list[CauseOut] = []
+    cost_low: int | None = None
+    cost_high: int | None = None
+    booking: BookingOut | None = None
+
+
+class FleetOut(BaseModel):
+    id: str
+    name: str
+    example: bool
+    cars: list[FleetCarOut]
+    """What needs a person first."""
+
+
+def _fleet(fleet_id: str, store: Store) -> Fleet:
+    found = store.fleet(fleet_id)
+    if found is None:
+        raise HTTPException(404, "this fleet does not exist")
+    return found
+
+
+def _car_of_fleet(fleet_id: str, car_id: str, store: Store) -> FleetCar:
+    _fleet(fleet_id, store)
+    for car in store.fleet_cars(fleet_id):
+        if car.id == car_id:
+            return car
+    raise HTTPException(404, "this car is not in the fleet")
+
+
+def _add_fleet_car(store: Store, fleet_id: str, label: str, variant_id: str, **state) -> FleetCar:
+    """Every fleet car has a service passport, so a confirmed repair clears the board."""
+    passport = Passport(id=token_urlsafe(16), variant_id=variant_id, created_at=datetime.now(UTC))
+    store.add_passport(passport)
+    car = FleetCar(
+        id=str(uuid4()),
+        key=token_urlsafe(16),
+        fleet_id=fleet_id,
+        label=label,
+        variant_id=variant_id,
+        passport_id=passport.id,
+        **state,
+    )
+    store.add_fleet_car(car)
+    return car
+
+
+@app.post("/fleets", status_code=201)
+def make_fleet(body: FleetIn, store: StoreDep) -> FleetMade:
+    name = body.name.strip()
+    if not name:
+        raise HTTPException(422, "the fleet needs a name")
+    now = datetime.now(UTC)
+    made = Fleet(id=token_urlsafe(16), name=name, example=body.example, created_at=now)
+    store.add_fleet(made)
+    for e in fleet.EXAMPLES if body.example else []:
+        seen = now - timedelta(minutes=e["minutes"])
+        state = {key: e[key] for key in ("symptoms", "dtcs", "checks") if key in e}
+        problem = "symptoms" in state or "dtcs" in state
+        _add_fleet_car(
+            store,
+            made.id,
+            e["label"],
+            e["variant_id"],
+            seen_at=seen,
+            since=seen if problem else None,
+            **state,
+        )
+    return FleetMade(id=made.id)
+
+
+@app.get("/fleets/{fleet_id}")
+def get_fleet(fleet_id: str, store: StoreDep, language: LanguageDep, lang: Lang = "en") -> FleetOut:
+    k, found, now = store.knowledge(), _fleet(fleet_id, store), datetime.now(UTC)
+    engine = Engine(k, store.evidence())
+
+    def describe(car: FleetCar) -> FleetCarOut:
+        car = _open_problems(store, car)
+        out = FleetCarOut(
+            **car.model_dump(include={"id", "label", "variant_id", "passport_id"}),
+            car=k.variants[car.variant_id].name,
+            status=fleet.status_without_problem(car, now),
+            since=car.since,
+            seen_at=car.seen_at,
+        )
+        if not fleet.has_problem(car):
+            return out
+        out.status, faults = judge(engine, fleet.observations(car))
+        measured = [c for c, result in car.checks.items() if result == "yes"]
+        signs = [k.symptoms[s].name for s in car.symptoms]
+        signs += [
+            r.text for c in measured for r in load_book().rules if r.check == c and r.is_problem
+        ]
+        texts = language.localise(
+            [*signs, *(f.name for f in faults), *(f.owner for f in faults)], lang
+        )
+        names = texts[len(signs) :]
+        out.signs = texts[: len(signs)]
+        out.signs += [f"{c} {k.dtcs[c].name}" for c in car.dtcs] + car.other_codes
+        out.high_voltage = any(f.hv for f in faults)
+        out.causes = [
+            CauseOut(fault_id=f.id, name=names[i], explanation=names[len(faults) + i])
+            for i, f in enumerate(faults)
+        ]
+        costs = [repair_cost(k, f) for f in faults]
+        out.cost_low = min((c[0] for c in costs), default=None)
+        out.cost_high = max((c[1] for c in costs), default=None)
+        booking = store.booking(car.booking_id) if car.booking_id else None
+        if booking and booking.created_at >= _since():
+            out.booking = BookingOut(**_booking_out(k, booking))
+        return out
+
+    cars = [describe(c) for c in store.fleet_cars(fleet_id)]
+    cars.sort(key=lambda c: fleet.ORDER.index(c.status))
+    return FleetOut(id=found.id, name=found.name, example=found.example, cars=cars)
+
+
+@app.post("/fleets/{fleet_id}/cars", status_code=201)
+def add_car(fleet_id: str, body: FleetCarIn, store: StoreDep) -> FleetCarMade:
+    _fleet(fleet_id, store)
+    _require([body.variant_id], store.knowledge().variants, "variant")
+    label, cars = body.label.strip(), store.fleet_cars(fleet_id)
+    if not label:
+        raise HTTPException(422, "the car needs a name")
+    if any(c.label.casefold() == label.casefold() for c in cars):
+        raise HTTPException(409, "there is already a car with this name")
+    if len(cars) >= MAX_FLEET_CARS:
+        raise HTTPException(429, "this fleet has too many cars")
+    car = _add_fleet_car(store, fleet_id, label, body.variant_id)
+    return FleetCarMade(id=car.id, label=car.label, key=car.key)
+
+
+@app.post("/fleets/{fleet_id}/cars/{car_id}/remove")
+def remove_car(fleet_id: str, car_id: str, store: StoreDep) -> dict:
+    store.remove_fleet_car(_car_of_fleet(fleet_id, car_id, store).id)
+    return {"removed": True}
+
+
+@app.post("/fleets/{fleet_id}/cars/{car_id}/repaired")
+def mark_repaired(fleet_id: str, car_id: str, store: StoreDep) -> dict:
+    """For a repair outside Ustaad. If the problem is still there, the car reports it again."""
+    store.save_fleet_car(fleet.cleared(_car_of_fleet(fleet_id, car_id, store)))
+    return {"repaired": True}
+
+
+class FleetBookingIn(BaseModel):
+    workshop_id: str
+
+
+@app.post("/fleets/{fleet_id}/cars/{car_id}/booking", status_code=201)
+def book_fleet_car(fleet_id: str, car_id: str, body: FleetBookingIn, store: StoreDep) -> BookingOut:
+    """Send the car to a workshop with everything it has measured."""
+    k, car = store.knowledge(), _car_of_fleet(fleet_id, car_id, store)
+    _require([body.workshop_id], k.workshops, "workshop")
+    if not (car.symptoms or car.dtcs or "yes" in car.checks.values()):
+        raise HTTPException(422, "this car has no problem to send")
+    old = store.booking(car.booking_id) if car.booking_id else None
+    if old and old.status != "arrived" and old.created_at >= _since():
+        raise HTTPException(409, "a workshop already expects this car")
+    booking = _make_booking(
+        store,
+        workshop_id=body.workshop_id,
+        **car.model_dump(include={"variant_id", "symptoms", "dtcs", "checks", "passport_id"}),
+    )
+    store.save_fleet_car(car.model_copy(update={"booking_id": booking.id}))
+    return BookingOut(**_booking_out(k, booking))
+
+
+@app.post("/fleets/{fleet_id}/forget")
+def forget_fleet(fleet_id: str, store: StoreDep) -> dict:
+    """Delete the board and its cars. The service passports stay with the cars."""
+    store.forget_fleet(_fleet(fleet_id, store).id)
+    return {"forgotten": True}
+
+
+class JoinOut(BaseModel):
+    fleet: str
+    label: str
+    variant_id: str
+
+
+@app.get("/fleet-cars/{key}")
+def join(key: str, store: StoreDep) -> JoinOut:
+    """Shown in the car before it starts to report, so that the driver knows who sees it."""
+    car = store.fleet_car(key=key)
+    if car is None:
+        raise HTTPException(404, "this car is not in a fleet")
+    return JoinOut(
+        fleet=_fleet(car.fleet_id, store).name, label=car.label, variant_id=car.variant_id
+    )
 
 
 # --- manufacturer console ----------------------------------------------------
