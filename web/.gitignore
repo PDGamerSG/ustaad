@@ -43,3 +43,7 @@ next-env.d.ts
 # written by next dev
 AGENTS.md
 CLAUDE.md
+
+# browser tests
+/test-results/
+/playwright-report/

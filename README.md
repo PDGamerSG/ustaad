@@ -116,3 +116,9 @@ cd api && uv run pytest
 ```bash
 cd web && pnpm test
 ```
+
+Browser tests start their own containers on other ports, with their own data, and remove them afterwards. They need Docker and Chrome:
+
+```bash
+cd web && pnpm e2e
+```
