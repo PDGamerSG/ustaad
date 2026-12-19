@@ -14,6 +14,7 @@ Ideas are ranked by three questions. Does it use what Ustaad already knows? Does
 | Parts ready on arrival | The car or the owner tells a workshop what is coming. The workshop sees the likely fault and part, and the owner sees when the part is ready. Shorter waits, and the order goes to a genuine part |
 | Notices from the manufacturer | The radar showed a rising fault, but nobody could act on it. Now the manufacturer tells every mechanic what to look at, and sees if repairs get better |
 | Work without a network | More than 200 of Renault India's service points are mobile workshops, often far from a good signal |
+| Skill record and practice | India has fewer than 45,000 certified high-voltage technicians against a target of 200,000 by 2027 ([Marqstats](https://marqstats.com/insights/india-high-voltage-technician-shortage-asdc/)). Mechanics can show what they have repaired and train on faults that they have not met yet. The next step is to ask the skills council if such a record can count toward training |
 
 ## Build next
 
@@ -22,11 +23,10 @@ Ideas are ranked by three questions. Does it use what Ustaad already knows? Does
 
 ## Good, but later
 
-3. **Skill record for mechanics.** Count confirmed repairs by system and turn them into proof for the skills council. India has fewer than 45,000 certified high-voltage technicians against a target of 200,000 ([Marqstats](https://marqstats.com/insights/india-high-voltage-technician-shortage-asdc/)).
-4. **Genuine part check.** Scan the code on the box before fitting. Estimates of fake parts range from 36% in 2012 to about 5% in 2016 and disagree with each other, so find a current number first.
-5. **Targeted recall or software update.** The radar names the fault, variant and region. Contact only those cars.
-6. **Fleet view.** The same signals for taxi and delivery fleets, sold per car.
-7. **Learning across brands without sharing data.** Each manufacturer keeps its own graph and shares only how the engine is tuned.
+3. **Genuine part check.** Scan the code on the box before fitting. Estimates of fake parts range from 36% in 2012 to about 5% in 2016 and disagree with each other, so find a current number first.
+4. **Targeted recall or software update.** The radar names the fault, variant and region. Contact only those cars.
+5. **Fleet view.** The same signals for taxi and delivery fleets, sold per car.
+6. **Learning across brands without sharing data.** Each manufacturer keeps its own graph and shares only how the engine is tuned.
 
 ## Looked at and left out
 

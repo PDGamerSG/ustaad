@@ -65,6 +65,13 @@ Repair steps come only from the graph. The language model translates, phrases qu
 - Hand-over to a workshop with the pre-diagnosis attached
 - Plain-language repair summary after the job
 
+### Skill record and practice
+
+- Each confirmed repair can count for the mechanic who did it. The record shows repairs by system and which faults are still new
+- It belongs to the mechanic: the workshop sees names only, the record moves to a new workshop, and the mechanic can delete it. No score and no ranking
+- Practice on virtual cars: one hidden fault, four checks to choose from, and feedback on which check tells most. Works without a network. Virtual cars do not count for the record
+- Neither is a certificate. High voltage work still needs the official one
+
 ### Service passport
 
 - Every closed job goes into the record of that car, across workshops
