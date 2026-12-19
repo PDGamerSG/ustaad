@@ -90,7 +90,7 @@ export type Assessment = {
   causes: { fault_id: string; name: string; explanation: string }[];
   symptoms: string[];
   dtcs: string[];
-  answers: { check_id: string; result: "yes" | "no" }[];
+  answers: { check_id: string; result: "yes" | "no"; by_car: boolean }[];
   unknown_dtcs: string[];
   trip: string[];
 };
@@ -133,7 +133,7 @@ export type Incoming = Booking & {
   variant_id: string;
   symptoms: string[];
   dtcs: string[];
-  answers: { check_id: string; result: "yes" | "no" }[];
+  answers: { check_id: string; result: "yes" | "no"; by_car: boolean }[];
   passport_id: string | null;
   high_voltage: boolean;
   expected: { name: string; probability: number; parts: string[] }[];

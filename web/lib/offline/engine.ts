@@ -62,7 +62,7 @@ export type Observations = {
   variant_id: string;
   symptoms: string[];
   dtcs: string[];
-  answers: { check_id: string; result: AnswerResult }[];
+  answers: { check_id: string; result: AnswerResult; by_car?: boolean }[];
 };
 
 const UNKNOWN = "unknown";
@@ -132,9 +132,10 @@ export class OfflineEngine {
     );
   }
 
-  private pYes(fault: string, check: string): number {
+  private pYes(fault: string, check: string, byCar = false): number {
     if (fault === UNKNOWN) return this.b.limits.UNKNOWN_CHECK;
-    return this.faults.get(fault)!.checks[check] ?? this.b.limits.CHECK_LEAK;
+    const { CHECK_LEAK, CAR_CHECK_LEAK } = this.b.limits;
+    return this.faults.get(fault)!.checks[check] ?? (byCar ? CAR_CHECK_LEAK : CHECK_LEAK);
   }
 
   private posterior(o: Observations): Map<string, number> {
@@ -156,7 +157,7 @@ export class OfflineEngine {
     for (const a of o.answers) {
       if (a.result === "skip") continue;
       for (const [f, score] of scores) {
-        const p = this.pYes(f, a.check_id);
+        const p = this.pYes(f, a.check_id, a.by_car);
         scores.set(f, score * (a.result === "yes" ? p : 1 - p));
       }
     }

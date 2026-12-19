@@ -12,7 +12,7 @@ from collections import Counter
 
 from pydantic import BaseModel
 
-from ustaad.engine import CHECK_LEAK, MAX_CHECKS, Answer, Engine, Observations
+from ustaad.engine import CAR_CHECK_LEAK, CHECK_LEAK, MAX_CHECKS, Answer, Engine, Observations
 from ustaad.knowledge import load_seed
 from ustaad.models import Evidence, Fault, Knowledge
 from ustaad.signals import load_book
@@ -31,7 +31,7 @@ def _draw(rng: random.Random, links: dict[str, float]) -> list[str]:
 
 
 def car_answers(rng: random.Random, k: Knowledge, variant: str, fault: Fault) -> list[Answer]:
-    """What a connected car measures by itself, with the same error rate as a person."""
+    """What a connected car measures by itself."""
     tags = k.variants[variant].tags
     results: dict[str, set[str]] = {}
     for r in load_book().rules:
@@ -39,9 +39,9 @@ def car_answers(rng: random.Random, k: Knowledge, variant: str, fault: Fault) ->
             results.setdefault(r.check, set()).add(r.answer)
     answers = []
     for check, possible in results.items():
-        result = "yes" if rng.random() < fault.checks.get(check, CHECK_LEAK) else "no"
+        result = "yes" if rng.random() < fault.checks.get(check, CAR_CHECK_LEAK) else "no"
         if result in possible:
-            answers.append(Answer(check_id=check, result=result))
+            answers.append(Answer(check_id=check, result=result, by_car=True))
     return answers
 
 

@@ -408,7 +408,7 @@ faults:
     rate: 9
     symptoms: { no_crank: 0.85, dim_lights: 0.6, battery_light: 0.15, ev_not_ready: 0.45 }
     dtcs: { P0562: 0.45 }
-    checks: { battery_load_fail: 0.95, charging_low: 0.12, starter_click: 0.15 }
+    checks: { battery_load_fail: 0.95, charging_low: 0.05, starter_click: 0.15 }
     repair:
       minutes: 20
       parts: [battery_12v]

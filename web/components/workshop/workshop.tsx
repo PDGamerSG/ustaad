@@ -63,7 +63,11 @@ export function Workshop() {
             variant_id: variantId,
             symptoms,
             dtcs,
-            answers: answers.map(({ check_id, result }) => ({ check_id, result })),
+            answers: answers.map(({ check_id, result, byCar = false }) => ({
+              check_id,
+              result,
+              by_car: byCar,
+            })),
             lang,
           },
         ]
