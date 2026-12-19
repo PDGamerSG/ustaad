@@ -123,6 +123,18 @@ export type Passport = {
   }[];
 };
 
+export type Person = { id: string; name: string };
+
+export type Skills = {
+  name: string;
+  jobs: number;
+  fixed: number;
+  high_voltage_fixed: number;
+  since: string | null;
+  workshops: string[];
+  systems: { system: string; fixed: number; done: Person[]; open: Person[] }[];
+};
+
 export type BookingStatus = "waiting" | "part_ready" | "part_ordered" | "arrived";
 
 export type Booking = {

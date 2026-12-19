@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
-import type { AnswerResult } from "@/lib/api";
+import type { AnswerResult, Person } from "@/lib/api";
 
 export type JobAnswer = {
   check_id: string;
@@ -32,6 +32,9 @@ type State = Job & {
   readAloud: boolean;
   variantId: string;
   workshopId: string;
+  /** The people of each workshop, kept so that jobs without a network also get a name. */
+  crew: Record<string, Person[]>;
+  mechanicId: string | null;
   set: (values: Partial<Omit<State, "set">>) => void;
   addEvidence: (symptoms: string[], dtcs: string[]) => void;
   newJob: () => void;
@@ -61,6 +64,8 @@ export const useApp = create<State>()(
       readAloud: false,
       variantId: "kiger-10t",
       workshopId: "ws-tn-2",
+      crew: {},
+      mechanicId: null,
       set: (values) => set(values),
       addEvidence: (symptoms, dtcs) =>
         set((s) => ({

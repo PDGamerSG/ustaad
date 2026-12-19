@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Odometer } from "@/components/workshop/odometer";
+import { PersonField } from "@/components/workshop/person";
 import { useCloseJob } from "@/components/workshop/use-close-job";
 import { useText } from "@/hooks/use-text";
 import { useSpeak } from "@/hooks/use-voice";
@@ -170,6 +171,7 @@ function Steps({ candidate, repair }: { candidate: Candidate; repair: RepairData
       </div>
 
       <div className="grid gap-3 bg-dado p-5 sm:p-8">
+        <PersonField />
         <Odometer />
         <p className="text-lg font-semibold text-white">{t("closeQuestion")}</p>
         <div className="grid gap-3 sm:grid-cols-2">

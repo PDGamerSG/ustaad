@@ -26,6 +26,7 @@ function jobBody(outcome: Outcome, faultId: string | null) {
     minutes: Math.min(minutes, MAX_MINUTES),
     odometer_km: s.odometer ? Number(s.odometer) : null,
     passport_id: s.passportId,
+    mechanic_id: (s.crew[s.workshopId] ?? []).find((p) => p.id === s.mechanicId)?.id ?? null,
   };
 }
 

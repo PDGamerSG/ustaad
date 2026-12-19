@@ -15,6 +15,7 @@ import { Complaint } from "@/components/workshop/complaint";
 import { JobCard } from "@/components/workshop/job-card";
 import { NetworkBar } from "@/components/workshop/network-bar";
 import { Notices } from "@/components/workshop/notices";
+import { JoinWorkshop } from "@/components/workshop/person";
 import { Question } from "@/components/workshop/question";
 import { Repair } from "@/components/workshop/repair";
 import { Found, Handover } from "@/components/workshop/result";
@@ -121,6 +122,9 @@ export function Workshop() {
   return (
     <main lang={lang} className="mx-auto flex w-full max-w-6xl flex-1 flex-col lg:px-6 lg:py-6">
       <NetworkBar />
+      <JoinWorkshop
+        workshopName={catalog.workshops.find((w) => w.id === workshopId)?.name ?? ""}
+      />
       {/* On a phone the pickers leave the screen once the checks begin. */}
       <div
         className={cn(
@@ -142,7 +146,7 @@ export function Workshop() {
           label={t("workshop")}
           value={workshopId}
           options={catalog.workshops.map((w) => ({ value: w.id, label: w.name }))}
-          onChange={(id) => set({ workshopId: id })}
+          onChange={(id) => set({ workshopId: id, mechanicId: null })}
         />
         <LanguageSelect />
       </div>

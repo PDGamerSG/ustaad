@@ -45,8 +45,8 @@ async function page(event) {
   const url = new URL(event.request.url);
   try {
     const response = await fetch(event.request);
-    // Links to passports and bookings are secrets, so those pages are not kept.
-    if (!/^\/(passport|booking)\//.test(url.pathname)) {
+    // Links to passports, bookings and skill records are secrets, so those pages are not kept.
+    if (!/^\/(passport|booking|skills)\//.test(url.pathname)) {
       event.waitUntil(keep(url.pathname, response.clone()));
     }
     return response;
