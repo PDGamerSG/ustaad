@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Protocol
 
-from ustaad.models import Booking, BookingStatus, Case, Evidence, Knowledge, Passport
+from ustaad.models import Booking, BookingStatus, Case, Evidence, Knowledge, Notice, Passport
 
 
 class Store(Protocol):
@@ -36,5 +36,15 @@ class Store(Protocol):
         ...
 
     def set_booking_status(self, booking_id: str, status: BookingStatus) -> None: ...
+
+    def add_notice(self, notice: Notice) -> None: ...
+
+    def notices(self) -> list[Notice]:
+        """All notices, also ended ones, newest first."""
+        ...
+
+    def end_notice(self, notice_id: str, at: datetime) -> bool:
+        """False if there is no such open notice."""
+        ...
 
     def close(self) -> None: ...

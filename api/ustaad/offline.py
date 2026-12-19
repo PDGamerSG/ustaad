@@ -12,7 +12,12 @@ from pathlib import Path
 from ustaad import engine
 from ustaad.engine import Answer, Engine, Observations
 from ustaad.language import Language, find_dtcs, match_symptoms
-from ustaad.models import Evidence, Knowledge
+from ustaad.models import Evidence, Knowledge, Notice
+from ustaad.notices import SHOW_FROM, relevant
+
+FORMAT = 2
+"""Raise this, and FORMAT in web/lib/offline/engine.ts, when the shape of the bundle changes.
+Phones then drop the data that they have kept."""
 
 FIXTURE = Path(__file__).parents[2] / "web" / "lib" / "offline" / "fixture.json"
 
@@ -37,7 +42,9 @@ LIMITS = [
 ]
 
 
-def bundle(k: Knowledge, evidence: Evidence, language: Language, lang: str) -> dict:
+def bundle(
+    k: Knowledge, evidence: Evidence, language: Language, lang: str, notices: list[Notice]
+) -> dict:
     def local(items: list) -> list[str]:
         return language.localise(items, lang)
 
@@ -45,8 +52,21 @@ def bundle(k: Knowledge, evidence: Evidence, language: Language, lang: str) -> d
     steps = iter(local([s for f in faults for s in f.repair.steps]))
     codes = local([f"{d.code} {d.name}" for d in k.dtcs.values()])
     return {
+        "format": FORMAT,
         "lang": lang,
-        "limits": {name: getattr(engine, name) for name in LIMITS},
+        "limits": {"SHOW_NOTICE_FROM": SHOW_FROM}
+        | {name: getattr(engine, name) for name in LIMITS},
+        "notices": [
+            {
+                "id": n.id,
+                "variant_id": n.variant_id,
+                "fault_id": n.fault_id,
+                "message": text,
+                "created_at": n.created_at.isoformat(),
+            }
+            for n, text in zip(notices, local([n.message for n in notices]), strict=True)
+            if n.ended_at is None
+        ],
         "tags": {v.id: v.tags for v in k.variants.values()},
         "words": {
             s.id: {
@@ -130,6 +150,15 @@ def make_fixture() -> dict:
     k = store.knowledge()
     store.add_cases(generate(k, datetime(2027, 1, 1, tzinfo=UTC)))
     evidence, language = store.evidence(), Language(Settings(_env_file=None, neo4j_uri=""))
+    notices = [
+        Notice(
+            id="notice-1",
+            variant_id="kiger-10t",
+            fault_id="boost_hose_leak",
+            message={"en": "Check the lower clamp first.", "hi": "पहले नीचे वाला क्लैम्प देखिए।"},
+            created_at=datetime(2027, 1, 1, tzinfo=UTC),
+        )
+    ]
     rng, jobs = random.Random(5), []
     diagnose = Engine(k, evidence).diagnose
     for _ in range(300):
@@ -154,11 +183,17 @@ def make_fixture() -> dict:
                 "next_check": d.next_check,
                 "unknown": d.unknown_probability,
                 "candidates": [[c.fault_id, c.probability] for c in d.candidates],
+                "notices": [
+                    n.id
+                    for n in relevant(
+                        notices, variant, {c.fault_id: c.probability for c in d.candidates}
+                    )
+                ],
                 "supports": [[r.supports for r in c.reasons] for c in d.candidates],
             }
         )
     return {
-        "bundle": bundle(k, evidence, language, "hi"),
+        "bundle": bundle(k, evidence, language, "hi", notices),
         "jobs": jobs,
         "sayings": [
             {

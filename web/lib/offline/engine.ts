@@ -10,6 +10,7 @@ import type {
   Catalog,
   Check,
   Diagnosis,
+  Notice,
   Reason,
   Repair,
   Severity,
@@ -38,7 +39,11 @@ export type OfflineFault = {
   };
 };
 
+/** Must match FORMAT in api/ustaad/offline.py. */
+export const FORMAT = 2;
+
 export type Bundle = {
+  format: number;
   made_at?: string;
   catalog?: Catalog;
   lang: string;
@@ -50,6 +55,7 @@ export type Bundle = {
   checks: Record<string, Check>;
   safety: Repair["safety"];
   faults: OfflineFault[];
+  notices: (Notice & { variant_id: string })[];
   evidence: {
     variant_fault: Record<string, Links>;
     fault: Links;
@@ -228,7 +234,7 @@ export class OfflineEngine {
     const { CONFIRMING_CHECK, MAX_CHECKS, CONFIDENT, LIKELY } = this.b.limits;
     const measured = o.answers.some((a) => a.result === "yes");
     if (!o.symptoms.length && !o.dtcs.length && !measured) {
-      return { status: "need_symptom", candidates: [], unknown_probability: 0, next_check: null };
+      return { status: "need_symptom", candidates: [], unknown_probability: 0, next_check: null, notices: [] };
     }
     const post = this.posterior(o);
     const ranked = [...post]
@@ -250,11 +256,19 @@ export class OfflineEngine {
           reasons: this.reasons(f, o),
         };
       });
+    const notices = this.b.notices.filter(
+      (n) =>
+        n.variant_id === o.variant_id &&
+        candidates.some(
+          (c) => c.fault_id === n.fault_id && c.probability >= this.b.limits.SHOW_NOTICE_FROM,
+        ),
+    );
     const result = (status: Diagnosis["status"], check: string | null = null): Diagnosis => ({
       status,
       candidates,
       unknown_probability: round4(post.get(UNKNOWN)!),
       next_check: check ? this.b.checks[check] : null,
+      notices,
     });
 
     const asked = new Set(o.answers.map((a) => a.check_id));

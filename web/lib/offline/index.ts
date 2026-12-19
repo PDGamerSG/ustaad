@@ -3,7 +3,7 @@
 import { create } from "zustand";
 
 import type { Health } from "@/lib/api";
-import { type Bundle, type Observations, OfflineEngine } from "@/lib/offline/engine";
+import { type Bundle, FORMAT, type Observations, OfflineEngine } from "@/lib/offline/engine";
 
 const DATA = "ustaad-data-v1";
 const SHELL = "ustaad-shell-v1";
@@ -25,6 +25,7 @@ async function load(lang: string) {
   const kept = await caches.match(address(lang), { cacheName: DATA });
   if (!kept) return null;
   const bundle: Bundle = await kept.json();
+  if (bundle.format !== FORMAT) return null; // kept by an older version of the app
   const loaded = { bundle, engine: new OfflineEngine(bundle) };
   engines.set(lang, loaded);
   return loaded;
@@ -64,7 +65,7 @@ export async function answerOffline(path: string, body?: unknown): Promise<unkno
   const request = (body ?? {}) as Record<string, unknown>;
   const asked = url.searchParams.get("lang") ?? (request.lang as string | undefined);
 
-  if (url.pathname === "/session") return { workshop_id: null };
+  if (url.pathname === "/session") return { workshop_id: null, brand: false };
   if (url.pathname === "/health") {
     return {
       store: "phone",

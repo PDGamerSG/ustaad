@@ -12,6 +12,8 @@ Ideas are ranked by three questions. Does it use what Ustaad already knows? Does
 | Tap the warning light | Works without reading, talking or a network key |
 | Service passport | About 6 million used cars were sold in India in FY26, nearly 80% of them in the unorganised market, and trust is named as a main problem ([Autocar Professional](https://www.autocarpro.in/news/india-used-car-market-to-hit-$70-bn-by-fy31-redseer-report-132625)). The record shows an odometer that went back and faults that were never fixed. It gives independent garages a reason to close jobs in Ustaad |
 | Parts ready on arrival | The car or the owner tells a workshop what is coming. The workshop sees the likely fault and part, and the owner sees when the part is ready. Shorter waits, and the order goes to a genuine part |
+| Notices from the manufacturer | The radar showed a rising fault, but nobody could act on it. Now the manufacturer tells every mechanic what to look at, and sees if repairs get better |
+| Work without a network | More than 200 of Renault India's service points are mobile workshops, often far from a good signal |
 
 ## Build next
 

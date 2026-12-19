@@ -2,7 +2,7 @@
 
 import useSWR from "swr";
 
-import { type Catalog, type Health, get, type Session } from "@/lib/api";
+import { type BrandSession, type Catalog, type Health, get, type Session } from "@/lib/api";
 
 const once = { revalidateOnFocus: false };
 
@@ -12,3 +12,5 @@ export const useCatalog = (lang: string) =>
   useSWR<Catalog>(`/catalog?lang=${lang}`, get, { ...once, keepPreviousData: true });
 
 export const useSession = () => useSWR<Session>("/session", get, once);
+
+export const useBrandSession = () => useSWR<BrandSession>("/session?who=brand", get, once);

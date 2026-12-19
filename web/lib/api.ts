@@ -24,6 +24,7 @@ export type Catalog = {
 };
 
 export type Session = { workshop_id: string | null };
+export type BrandSession = { brand: boolean };
 
 export type Understanding = { symptoms: string[]; dtcs: string[]; source: string };
 
@@ -54,11 +55,15 @@ export type Check = {
   minutes: number;
 };
 
+export type Notice = { id: string; fault_id: string; message: string; created_at: string };
+
 export type Diagnosis = {
   status: "need_symptom" | "ask" | "diagnosed" | "handover";
   candidates: Candidate[];
   unknown_probability: number;
   next_check: Check | null;
+  /** From the manufacturer, about a fault that is likely now. */
+  notices: Notice[];
 };
 
 export type Repair = {
@@ -159,6 +164,16 @@ export type Insights = {
   }[];
   parts: { part_id: string; total: number; by_region: Record<string, number> }[];
   top_faults: { fault_id: string; count: number }[];
+  notices: (Notice & {
+    variant_id: string;
+    ended_at: string | null;
+    result: {
+      jobs_before: number;
+      fixed_before: number;
+      jobs_since: number;
+      fixed_since: number;
+    };
+  })[];
   names: Record<"variants" | "faults" | "parts" | "regions", Record<string, string>>;
 };
 

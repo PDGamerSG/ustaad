@@ -82,6 +82,7 @@ Repair steps come only from the graph. The language model translates, phrases qu
 
 - First-time-fix rate, time to diagnosis, hotline hand-overs
 - Emerging fault radar: clusters that are growing faster than the baseline
+- Notices: one line from the manufacturer that every mechanic sees when that fault is likely on that car, with first-time-fix numbers before and after. A notice never changes the ranking
 - Parts demand by region
 - Knowledge graph explorer
 

@@ -1,12 +1,15 @@
 "use client";
 
-import { TrendingUp } from "lucide-react";
+import { Megaphone, TrendingUp } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import useSWR from "swr";
 
 import { ApiProblem } from "@/components/api-problem";
+import { CodeDialog } from "@/components/code-dialog";
 import { FixRateChart, TopFaultsChart } from "@/components/console/charts";
+import { NoticeDialog, type NoticeTarget } from "@/components/console/notice-dialog";
+import { NoticeList } from "@/components/console/notice-list";
 import { SelectField } from "@/components/select-field";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -18,7 +21,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { get, type Insights } from "@/lib/api";
+import { useBrandSession } from "@/hooks/use-api";
+import { useText } from "@/hooks/use-text";
+import { ApiError, type BrandSession, get, type Insights, post } from "@/lib/api";
 
 const FaultGraph = dynamic(
   () => import("@/components/console/fault-graph").then((m) => m.FaultGraph),
@@ -30,7 +35,54 @@ const percent = (n: number) => `${Math.round(n * 100)}%`;
 export function Console() {
   const { data, error, mutate } = useSWR<Insights>("/insights", get);
   const [chosen, setChosen] = useState<string | null>(null);
+  const [target, setTarget] = useState<NoticeTarget | null>(null);
+  const t = useText();
+  const { data: session, mutate: setSession } = useBrandSession();
+  const [asking, setAsking] = useState(false);
+  const afterSignIn = useRef<(() => Promise<void>) | null>(null);
 
+  async function asBrand(action: () => Promise<void>) {
+    if (session?.brand) return action();
+    afterSignIn.current = action;
+    setAsking(true);
+  }
+
+  const signIn = (
+    <CodeDialog
+      open={asking}
+      title={t("brandTitle")}
+      help={t("brandHelp")}
+      onCode={async (code) => {
+        const next = await post<BrandSession>("/session?who=brand", { code });
+        await setSession(next, { revalidate: false });
+      }}
+      onClose={(signedIn) => {
+        setAsking(false);
+        if (signedIn) void afterSignIn.current?.();
+        afterSignIn.current = null;
+      }}
+    />
+  );
+
+  if (error instanceof ApiError && error.status === 401) {
+    return (
+      <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-10 sm:px-6">
+        <h1 className="type-wide text-3xl sm:text-4xl">Field console</h1>
+        <p className="mt-3 text-lg">{t("brandHelp")}</p>
+        <Button
+          className="mt-5 h-12 px-5 text-base"
+          onClick={() =>
+            asBrand(async () => {
+              await mutate();
+            })
+          }
+        >
+          {t("signIn")}
+        </Button>
+        {signIn}
+      </main>
+    );
+  }
   if (error && !data) {
     return (
       <main className="mx-auto w-full max-w-6xl flex-1 p-6">
@@ -97,21 +149,57 @@ export function Console() {
                   <Compare label="Last 4 weeks" value={c.recent} max={c.recent} strong />
                   <Compare label="Expected" value={c.expected} max={c.recent} />
                 </div>
-                <Button
-                  variant="outline"
-                  className="h-11 text-base"
-                  onClick={() => {
-                    setChosen(c.fault_id);
-                    document.getElementById("graph")?.scrollIntoView({ block: "start" });
-                  }}
-                >
-                  Show in graph
-                </Button>
+                <div className="grid gap-2">
+                  {data.notices.some(
+                    (n) =>
+                      !n.ended_at && n.fault_id === c.fault_id && n.variant_id === c.variant_id,
+                  ) ? (
+                    <p className="flex items-center gap-2 font-semibold text-dado">
+                      <Megaphone className="size-5" aria-hidden />
+                      Notice sent
+                    </p>
+                  ) : (
+                    <Button
+                      className="h-11 px-4 text-base"
+                      onClick={() =>
+                        asBrand(async () =>
+                          setTarget({
+                            variantId: c.variant_id,
+                            faultId: c.fault_id,
+                            car: names.variants[c.variant_id],
+                            fault: names.faults[c.fault_id],
+                          }),
+                        )
+                      }
+                    >
+                      <Megaphone aria-hidden />
+                      Write a notice
+                    </Button>
+                  )}
+                  <Button
+                    variant="outline"
+                    className="h-11 text-base"
+                    onClick={() => {
+                      setChosen(c.fault_id);
+                      document.getElementById("graph")?.scrollIntoView({ block: "start" });
+                    }}
+                  >
+                    Show in graph
+                  </Button>
+                </div>
               </li>
             ))}
           </ul>
         )}
       </section>
+
+      <NoticeList data={data} asBrand={asBrand} onChange={() => void mutate()} />
+      <NoticeDialog
+        target={target}
+        onClose={() => setTarget(null)}
+        onSent={() => void mutate()}
+      />
+      {signIn}
 
       <div className="mt-12 grid gap-12 lg:grid-cols-2">
         <section>

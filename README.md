@@ -61,7 +61,7 @@ Copy `.env.example` to `.env` and fill in what you have.
 | `MUSE_API_KEY` | Second choice if Claude is not available |
 | `SARVAM_API_KEY` | Speech recognition, speech output and translation in Indian languages |
 | `GNANI_API_KEY` | Second choice for speech recognition |
-| `WORKSHOP_CODES`, `SECRET_KEY` | Real sign-in codes for workshops instead of the demo code |
+| `WORKSHOP_CODES`, `BRAND_CODE`, `SECRET_KEY` | Real sign-in codes for workshops and the manufacturer instead of the demo code. The console is then private |
 
 Hindi and Tamil repair steps are included. Store them in the other languages you need. This runs once and the result can be corrected by hand:
 

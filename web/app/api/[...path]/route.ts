@@ -2,7 +2,7 @@
 
 import { cookies } from "next/headers";
 
-import { API_URL, SESSION_COOKIE } from "@/lib/server";
+import { accountFor, accounts, API_URL } from "@/lib/server";
 
 async function forward(request: Request, context: { params: Promise<{ path: string[] }> }) {
   const { path } = await context.params;
@@ -12,7 +12,7 @@ async function forward(request: Request, context: { params: Promise<{ path: stri
   const headers = new Headers();
   const type = request.headers.get("content-type");
   if (type) headers.set("content-type", type);
-  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  const token = (await cookies()).get(accounts[accountFor(path)].cookie)?.value;
   if (token) headers.set("authorization", `Bearer ${token}`);
 
   try {
