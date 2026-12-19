@@ -1015,6 +1015,8 @@ class BookingIn(BaseModel):
     answers: list[Answer] = Field(default_factory=list, max_length=40)
     passport_id: str | None = Field(default=None, max_length=64)
     recall_id: str | None = Field(default=None, max_length=64)
+    fleet_key: str | None = Field(default=None, max_length=64)
+    """Set by the screen in a fleet car, so that the repair lands in its own passport."""
 
 
 class BookingOut(BaseModel):
@@ -1083,6 +1085,11 @@ def book(body: BookingIn, store: StoreDep) -> BookingOut:
         ),
     )
     checks = {a.check_id: a.result for a in body.answers if a.result != "skip"}
+    car = store.fleet_car(key=body.fleet_key) if body.fleet_key else None
+    if car and car.variant_id == body.variant_id:
+        body.passport_id = car.passport_id
+    else:
+        car = None
     if body.recall_id:
         waiting = _open_recalls(store, body.variant_id, body.passport_id)
         if body.recall_id not in [r.id for r in waiting]:
@@ -1091,7 +1098,10 @@ def book(body: BookingIn, store: StoreDep) -> BookingOut:
         raise HTTPException(422, "say what is wrong with the car first")
     if body.passport_id and store.passport(body.passport_id) is None:
         raise HTTPException(404, "this service passport does not exist")
-    booking = _make_booking(store, checks=checks, **body.model_dump(exclude={"answers"}))
+    details = body.model_dump(exclude={"answers", "fleet_key"})
+    booking = _make_booking(store, checks=checks, **details)
+    if car:
+        store.save_fleet_car(car.model_copy(update={"booking_id": booking.id}))
     return BookingOut(**_booking_out(k, booking))
 
 

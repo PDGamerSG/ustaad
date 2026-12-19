@@ -172,3 +172,29 @@ def test_an_old_good_report_does_not_count_as_good():
     now = datetime.now(UTC)
     old = CAR.model_copy(update={"seen_at": now - QUIET_AFTER - timedelta(minutes=1)})
     assert status_without_problem(old, now) == "quiet"
+
+
+def test_a_booking_from_the_car_belongs_to_the_same_car(client):  # noqa: F811
+    fleet, car = make(client)
+    drive(client, car["key"], volts=11.9)
+    book = {
+        "workshop_id": "ws-rj-1",
+        "variant_id": "kwid-10",
+        "answers": [{"check_id": "charging_low", "result": "yes"}],
+        "fleet_key": car["key"],
+    }
+    code = client.post("/bookings", json=book).json()["code"]
+    seen = only_car(client, fleet)
+    assert seen["booking"]["code"] == code
+    jaipur = sign_in(client)
+    [incoming] = client.get("/workshop/bookings", headers=jaipur).json()
+    assert incoming["passport_id"] == seen["passport_id"]
+    job = {
+        "variant_id": "kwid-10",
+        "fault_id": seen["causes"][0]["fault_id"],
+        "outcome": "fixed",
+        "minutes": 40,
+        "passport_id": incoming["passport_id"],
+    }
+    client.post("/cases", json=job, headers=jaipur).raise_for_status()
+    assert only_car(client, fleet)["status"] == "ok"
