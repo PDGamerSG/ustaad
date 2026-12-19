@@ -1,0 +1,131 @@
+"""Data types shared by the stores, the engine and the API."""
+
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+Text = dict[str, str]
+"""Text by language code. English ("en") is always present."""
+
+Severity = Literal["stop", "soon", "plan"]
+Outcome = Literal["fixed", "not_fixed", "handover"]
+
+
+class Region(BaseModel):
+    id: str
+    name: str
+
+
+class Workshop(BaseModel):
+    id: str
+    name: str
+    region: str
+    kind: Literal["dealer", "mobile", "independent"]
+
+
+class Variant(BaseModel):
+    id: str
+    model: str
+    name: str
+    tags: list[str]
+    planned: bool = False
+
+
+class Symptom(BaseModel):
+    id: str
+    name: Text
+    words: dict[str, list[str]]
+
+
+class FaultCode(BaseModel):
+    code: str
+    name: str
+
+
+class Check(BaseModel):
+    id: str
+    ask: Text
+    how: str
+    minutes: int
+
+
+class SafetyItem(BaseModel):
+    id: str
+    text: Text
+
+
+class Part(BaseModel):
+    id: str
+    name: str
+    price: int
+    reman_price: int | None = None
+
+
+class Repair(BaseModel):
+    minutes: int
+    parts: list[str]
+    tools: list[str]
+    steps: list[str]
+
+
+class Fault(BaseModel):
+    id: str
+    name: Text
+    owner: str
+    system: str
+    component: str
+    applies: str
+    severity: Severity
+    rate: float
+    hv: bool = False
+    symptoms: dict[str, float]
+    dtcs: dict[str, float]
+    checks: dict[str, float]
+    repair: Repair
+
+
+class Knowledge(BaseModel):
+    """Everything the engine knows, read from the graph once at start-up."""
+
+    regions: dict[str, Region]
+    workshops: dict[str, Workshop]
+    variants: dict[str, Variant]
+    symptoms: dict[str, Symptom]
+    dtcs: dict[str, FaultCode]
+    checks: dict[str, Check]
+    safety: dict[str, SafetyItem]
+    parts: dict[str, Part]
+    faults: dict[str, Fault]
+
+    def faults_for(self, variant_id: str) -> list[Fault]:
+        tags = self.variants[variant_id].tags
+        return [f for f in self.faults.values() if f.applies in tags]
+
+    def symptoms_for(self, variant_id: str) -> list[Symptom]:
+        known = {s for f in self.faults_for(variant_id) for s in f.symptoms}
+        return [s for s in self.symptoms.values() if s.id in known]
+
+
+class Case(BaseModel):
+    """One closed repair job."""
+
+    id: str
+    variant_id: str
+    workshop_id: str
+    symptoms: list[str] = Field(default_factory=list)
+    dtcs: list[str] = Field(default_factory=list)
+    fault_id: str | None = None
+    outcome: Outcome
+    minutes: int = Field(ge=0, le=10_000)
+    closed_at: datetime
+    source: Literal["demo", "live"] = "live"
+
+
+class Evidence(BaseModel):
+    """Counts from jobs that were confirmed as fixed."""
+
+    variant_fault: dict[str, dict[str, int]] = Field(default_factory=dict)
+    fault: dict[str, int] = Field(default_factory=dict)
+    fault_symptom: dict[str, dict[str, int]] = Field(default_factory=dict)
+    fault_dtc: dict[str, dict[str, int]] = Field(default_factory=dict)

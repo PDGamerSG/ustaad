@@ -1,0 +1,366 @@
+"""Neo4j store. The graph holds both the repair knowledge and every closed case."""
+
+import json
+import time
+from datetime import datetime
+
+from neo4j import Driver, GraphDatabase, RoutingControl
+
+from ustaad.knowledge import validate
+from ustaad.models import Case, Evidence, Knowledge
+
+EVIDENCE_TTL_SECONDS = 60
+BATCH = 500
+
+CONSTRAINTS = [
+    "CREATE CONSTRAINT IF NOT EXISTS FOR (n:Region) REQUIRE n.id IS UNIQUE",
+    "CREATE CONSTRAINT IF NOT EXISTS FOR (n:Workshop) REQUIRE n.id IS UNIQUE",
+    "CREATE CONSTRAINT IF NOT EXISTS FOR (n:Model) REQUIRE n.name IS UNIQUE",
+    "CREATE CONSTRAINT IF NOT EXISTS FOR (n:Variant) REQUIRE n.id IS UNIQUE",
+    "CREATE CONSTRAINT IF NOT EXISTS FOR (n:System) REQUIRE n.name IS UNIQUE",
+    "CREATE CONSTRAINT IF NOT EXISTS FOR (n:Component) REQUIRE n.name IS UNIQUE",
+    "CREATE CONSTRAINT IF NOT EXISTS FOR (n:Symptom) REQUIRE n.id IS UNIQUE",
+    "CREATE CONSTRAINT IF NOT EXISTS FOR (n:FaultCode) REQUIRE n.code IS UNIQUE",
+    "CREATE CONSTRAINT IF NOT EXISTS FOR (n:Check) REQUIRE n.id IS UNIQUE",
+    "CREATE CONSTRAINT IF NOT EXISTS FOR (n:SafetyItem) REQUIRE n.id IS UNIQUE",
+    "CREATE CONSTRAINT IF NOT EXISTS FOR (n:Part) REQUIRE n.id IS UNIQUE",
+    "CREATE CONSTRAINT IF NOT EXISTS FOR (n:Fault) REQUIRE n.id IS UNIQUE",
+    "CREATE CONSTRAINT IF NOT EXISTS FOR (n:Procedure) REQUIRE n.id IS UNIQUE",
+    "CREATE CONSTRAINT IF NOT EXISTS FOR (n:Case) REQUIRE n.id IS UNIQUE",
+    "CREATE INDEX case_closed_at IF NOT EXISTS FOR (n:Case) ON (n.closed_at)",
+]
+
+WRITE_CASES = """
+UNWIND $rows AS row
+MATCH (v:Variant {id: row.variant_id})
+MATCH (w:Workshop {id: row.workshop_id})
+MERGE (c:Case {id: row.id})
+ON CREATE SET c.outcome = row.outcome, c.minutes = row.minutes,
+              c.closed_at = row.closed_at, c.source = row.source
+MERGE (c)-[:ON]->(v)
+MERGE (c)-[:AT]->(w)
+WITH c, row
+CALL (c, row) {
+  UNWIND row.symptoms AS sid
+  MATCH (s:Symptom {id: sid})
+  MERGE (c)-[:REPORTED]->(s)
+}
+CALL (c, row) {
+  UNWIND row.dtcs AS code
+  MATCH (d:FaultCode {code: code})
+  MERGE (c)-[:LOGGED]->(d)
+}
+CALL (c, row) {
+  MATCH (f:Fault {id: row.fault_id})
+  MERGE (c)-[:RESOLVED_AS]->(f)
+}
+"""
+
+
+class Neo4jStore:
+    name = "neo4j"
+
+    def __init__(self, uri: str, username: str, password: str, database: str) -> None:
+        self._driver: Driver = GraphDatabase.driver(uri, auth=(username, password))
+        self._driver.verify_connectivity()
+        self._db = database
+        self._evidence: Evidence | None = None
+        self._evidence_at = 0.0
+        self._knowledge: Knowledge | None = None
+
+    def close(self) -> None:
+        self._driver.close()
+
+    def _read(self, query: str, **params) -> list[dict]:
+        records, _, _ = self._driver.execute_query(
+            query, parameters_=params, database_=self._db, routing_=RoutingControl.READ
+        )
+        return [r.data() for r in records]
+
+    def _write(self, query: str, **params) -> None:
+        self._driver.execute_query(query, parameters_=params, database_=self._db)
+
+    # --- knowledge -------------------------------------------------------
+
+    def has_knowledge(self) -> bool:
+        return bool(self._read("MATCH (f:Fault) RETURN f.id AS id LIMIT 1"))
+
+    def has_cases(self) -> bool:
+        return bool(self._read("MATCH (c:Case) RETURN c.id AS id LIMIT 1"))
+
+    def load(self, k: Knowledge) -> None:
+        """Write the seed knowledge. Safe to run again: it updates in place."""
+        for statement in CONSTRAINTS:
+            self._write(statement)
+
+        self._write(
+            "UNWIND $rows AS row MERGE (n:Region {id: row.id}) SET n.name = row.name",
+            rows=[r.model_dump() for r in k.regions.values()],
+        )
+        self._write(
+            """UNWIND $rows AS row
+            MATCH (r:Region {id: row.region})
+            MERGE (n:Workshop {id: row.id}) SET n.name = row.name, n.kind = row.kind
+            MERGE (n)-[:IN]->(r)""",
+            rows=[w.model_dump() for w in k.workshops.values()],
+        )
+        self._write(
+            """UNWIND $rows AS row
+            MERGE (m:Model {name: row.model})
+            MERGE (n:Variant {id: row.id})
+            SET n.name = row.name, n.tags = row.tags, n.planned = row.planned
+            MERGE (m)-[:HAS_VARIANT]->(n)""",
+            rows=[v.model_dump() for v in k.variants.values()],
+        )
+        # Property values cannot be maps, so text by language is stored as JSON.
+        self._write(
+            "UNWIND $rows AS row MERGE (n:Symptom {id: row.id}) "
+            "SET n.name = row.en, n.name_json = row.name, n.words_json = row.words",
+            rows=[
+                {
+                    "id": s.id,
+                    "en": s.name["en"],
+                    "name": json.dumps(s.name, ensure_ascii=False),
+                    "words": json.dumps(s.words, ensure_ascii=False),
+                }
+                for s in k.symptoms.values()
+            ],
+        )
+        self._write(
+            "UNWIND $rows AS row MERGE (n:FaultCode {code: row.code}) SET n.name = row.name",
+            rows=[d.model_dump() for d in k.dtcs.values()],
+        )
+        self._write(
+            "UNWIND $rows AS row MERGE (n:Check {id: row.id}) "
+            "SET n.name = row.en, n.ask_json = row.ask, n.how = row.how, n.minutes = row.minutes",
+            rows=[
+                {
+                    "id": c.id,
+                    "en": c.ask["en"],
+                    "ask": json.dumps(c.ask, ensure_ascii=False),
+                    "how": c.how,
+                    "minutes": c.minutes,
+                }
+                for c in k.checks.values()
+            ],
+        )
+        self._write(
+            "UNWIND $rows AS row MERGE (n:SafetyItem {id: row.id}) "
+            "SET n.position = row.position, n.text_json = row.text",
+            rows=[
+                {"id": s.id, "position": i, "text": json.dumps(s.text, ensure_ascii=False)}
+                for i, s in enumerate(k.safety.values())
+            ],
+        )
+        self._write(
+            "UNWIND $rows AS row MERGE (n:Part {id: row.id}) "
+            "SET n.name = row.name, n.price = row.price, n.reman_price = row.reman_price",
+            rows=[p.model_dump() for p in k.parts.values()],
+        )
+        self._load_faults(k)
+        self._knowledge = None
+
+    def _load_faults(self, k: Knowledge) -> None:
+        self._write(
+            """UNWIND $rows AS row
+            MERGE (f:Fault {id: row.id})
+            SET f.name = row.en, f.name_json = row.name, f.owner = row.owner,
+                f.applies = row.applies, f.severity = row.severity, f.rate = row.rate, f.hv = row.hv
+            MERGE (y:System {name: row.system})
+            MERGE (c:Component {name: row.component})
+            MERGE (y)-[:HAS_COMPONENT]->(c)
+            MERGE (f)-[:AFFECTS]->(c)
+            MERGE (p:Procedure {id: row.id})
+            SET p.minutes = row.minutes, p.tools = row.tools, p.steps = row.steps
+            MERGE (f)-[:FIXED_BY]->(p)""",
+            rows=[
+                {
+                    "id": f.id,
+                    "en": f.name["en"],
+                    "name": json.dumps(f.name, ensure_ascii=False),
+                    "owner": f.owner,
+                    "applies": f.applies,
+                    "severity": f.severity,
+                    "rate": f.rate,
+                    "hv": f.hv,
+                    "system": f.system,
+                    "component": f.component,
+                    "minutes": f.repair.minutes,
+                    "tools": f.repair.tools,
+                    "steps": f.repair.steps,
+                }
+                for f in k.faults.values()
+            ],
+        )
+        # Rebuild the links so that a removed line in the seed also leaves the graph.
+        self._write(
+            """MATCH (f:Fault)
+            OPTIONAL MATCH (f)-[r:CONFIRMED_BY|OCCURS_IN]->()
+            DELETE r"""
+        )
+        self._write("MATCH ()-[r:INDICATES]->(:Fault) DELETE r")
+        self._write("MATCH (:Procedure)-[r:REQUIRES]->(:Part) DELETE r")
+
+        def links(attr: str) -> list[dict]:
+            return [
+                {"fault": f.id, "to": to, "p": p}
+                for f in k.faults.values()
+                for to, p in getattr(f, attr).items()
+            ]
+
+        self._write(
+            """UNWIND $rows AS row
+            MATCH (f:Fault {id: row.fault}) MATCH (s:Symptom {id: row.to})
+            MERGE (s)-[r:INDICATES]->(f) SET r.p = row.p""",
+            rows=links("symptoms"),
+        )
+        self._write(
+            """UNWIND $rows AS row
+            MATCH (f:Fault {id: row.fault}) MATCH (d:FaultCode {code: row.to})
+            MERGE (d)-[r:INDICATES]->(f) SET r.p = row.p""",
+            rows=links("dtcs"),
+        )
+        self._write(
+            """UNWIND $rows AS row
+            MATCH (f:Fault {id: row.fault}) MATCH (c:Check {id: row.to})
+            MERGE (f)-[r:CONFIRMED_BY]->(c) SET r.p_yes = row.p""",
+            rows=links("checks"),
+        )
+        self._write(
+            "MATCH (f:Fault) MATCH (v:Variant) WHERE f.applies IN v.tags "
+            "MERGE (f)-[:OCCURS_IN]->(v)"
+        )
+        self._write(
+            """UNWIND $rows AS row
+            MATCH (p:Procedure {id: row.fault}) MATCH (x:Part {id: row.part})
+            MERGE (p)-[r:REQUIRES]->(x) SET r.position = row.position""",
+            rows=[
+                {"fault": f.id, "part": part, "position": i}
+                for f in k.faults.values()
+                for i, part in enumerate(f.repair.parts)
+            ],
+        )
+
+    def knowledge(self) -> Knowledge:
+        if self._knowledge is None:
+            self._knowledge = self._read_knowledge()
+        return self._knowledge
+
+    def _read_knowledge(self) -> Knowledge:
+        def rows(query: str, *json_fields: str, key: str = "id") -> dict[str, dict]:
+            out = {}
+            for row in self._read(query):
+                for field in json_fields:
+                    row[field] = json.loads(row[field])
+                out[row[key]] = row
+            return out
+
+        faults = rows(
+            """MATCH (f:Fault)-[:AFFECTS]->(c:Component)<-[:HAS_COMPONENT]-(y:System)
+            MATCH (f)-[:FIXED_BY]->(p:Procedure)
+            RETURN f.id AS id, f.name_json AS name, f.owner AS owner, y.name AS system,
+                   c.name AS component, f.applies AS applies, f.severity AS severity,
+                   f.rate AS rate, f.hv AS hv,
+                   COLLECT { MATCH (s:Symptom)-[r:INDICATES]->(f) RETURN [s.id, r.p] } AS symptoms,
+                   COLLECT { MATCH (d:FaultCode)-[r:INDICATES]->(f) RETURN [d.code, r.p] } AS dtcs,
+                   COLLECT { MATCH (f)-[r:CONFIRMED_BY]->(k:Check) RETURN [k.id, r.p_yes] }
+                     AS checks,
+                   p.minutes AS minutes, p.tools AS tools, p.steps AS steps,
+                   COLLECT { MATCH (p)-[r:REQUIRES]->(x:Part)
+                             RETURN x.id ORDER BY r.position } AS parts
+            ORDER BY id""",
+            "name",
+        )
+        for f in faults.values():
+            for field in ("symptoms", "dtcs", "checks"):
+                f[field] = dict(f[field])
+            f["repair"] = {key: f.pop(key) for key in ("minutes", "tools", "steps", "parts")}
+
+        knowledge = Knowledge.model_validate(
+            {
+                "regions": rows("MATCH (n:Region) RETURN n.id AS id, n.name AS name ORDER BY name"),
+                "workshops": rows(
+                    "MATCH (n:Workshop)-[:IN]->(r:Region) RETURN n.id AS id, n.name AS name, "
+                    "n.kind AS kind, r.id AS region ORDER BY name"
+                ),
+                "variants": rows(
+                    "MATCH (m:Model)-[:HAS_VARIANT]->(n:Variant) RETURN n.id AS id, "
+                    "m.name AS model, n.name AS name, n.tags AS tags, n.planned AS planned "
+                    "ORDER BY planned, name"
+                ),
+                "symptoms": rows(
+                    "MATCH (n:Symptom) RETURN n.id AS id, n.name_json AS name, "
+                    "n.words_json AS words ORDER BY n.name",
+                    "name",
+                    "words",
+                ),
+                "dtcs": rows(
+                    "MATCH (n:FaultCode) RETURN n.code AS code, n.name AS name ORDER BY code",
+                    key="code",
+                ),
+                "checks": rows(
+                    "MATCH (n:Check) RETURN n.id AS id, n.ask_json AS ask, n.how AS how, "
+                    "n.minutes AS minutes ORDER BY id",
+                    "ask",
+                ),
+                "safety": rows(
+                    "MATCH (n:SafetyItem) RETURN n.id AS id, n.text_json AS text "
+                    "ORDER BY n.position",
+                    "text",
+                ),
+                "parts": rows(
+                    "MATCH (n:Part) RETURN n.id AS id, n.name AS name, n.price AS price, "
+                    "n.reman_price AS reman_price ORDER BY name"
+                ),
+                "faults": faults,
+            }
+        )
+        validate(knowledge)
+        return knowledge
+
+    # --- cases -----------------------------------------------------------
+
+    def add_cases(self, cases: list[Case]) -> None:
+        rows = [c.model_dump() for c in cases]
+        for start in range(0, len(rows), BATCH):
+            self._write(WRITE_CASES, rows=rows[start : start + BATCH])
+        self._evidence = None
+
+    def evidence(self) -> Evidence:
+        """Counts over all fixed cases. Cached briefly, because every request needs them."""
+        fresh = time.monotonic() - self._evidence_at < EVIDENCE_TTL_SECONDS
+        if self._evidence is not None and fresh:
+            return self._evidence
+
+        fixed = "MATCH (c:Case {outcome: 'fixed'})-[:RESOLVED_AS]->(f:Fault) "
+        evidence = Evidence()
+        for r in self._read(
+            fixed + "MATCH (c)-[:ON]->(v:Variant) RETURN v.id AS a, f.id AS b, count(*) AS n"
+        ):
+            evidence.variant_fault.setdefault(r["a"], {})[r["b"]] = r["n"]
+            evidence.fault[r["b"]] = evidence.fault.get(r["b"], 0) + r["n"]
+        for r in self._read(
+            fixed + "MATCH (c)-[:REPORTED]->(s:Symptom) RETURN f.id AS a, s.id AS b, count(*) AS n"
+        ):
+            evidence.fault_symptom.setdefault(r["a"], {})[r["b"]] = r["n"]
+        for r in self._read(
+            fixed + "MATCH (c)-[:LOGGED]->(d:FaultCode) RETURN f.id AS a, d.code AS b, "
+            "count(*) AS n"
+        ):
+            evidence.fault_dtc.setdefault(r["a"], {})[r["b"]] = r["n"]
+        self._evidence, self._evidence_at = evidence, time.monotonic()
+        return evidence
+
+    def cases_since(self, since: datetime) -> list[Case]:
+        rows = self._read(
+            """MATCH (c:Case) WHERE c.closed_at >= $since
+            MATCH (c)-[:ON]->(v:Variant) MATCH (c)-[:AT]->(w:Workshop)
+            OPTIONAL MATCH (c)-[:RESOLVED_AS]->(f:Fault)
+            RETURN c.id AS id, v.id AS variant_id, w.id AS workshop_id, f.id AS fault_id,
+                   c.outcome AS outcome, c.minutes AS minutes, c.closed_at AS closed_at,
+                   c.source AS source,
+                   COLLECT { MATCH (c)-[:REPORTED]->(s:Symptom) RETURN s.id } AS symptoms,
+                   COLLECT { MATCH (c)-[:LOGGED]->(d:FaultCode) RETURN d.code } AS dtcs""",
+            since=since,
+        )
+        return [Case(**{**r, "closed_at": r["closed_at"].to_native()}) for r in rows]

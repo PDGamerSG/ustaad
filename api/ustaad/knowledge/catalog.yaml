@@ -1,0 +1,437 @@
+# Vehicles, symptoms, fault codes, checks and parts.
+#
+# Source: the public OBD-II fault code standard plus general automotive
+# engineering knowledge. This is NOT Renault service data. Prices are
+# illustrative figures for the demo. Hindi and Tamil text needs a review by a
+# native-speaking technician before field use.
+
+regions:
+  - { id: tn, name: Tamil Nadu }
+  - { id: mh, name: Maharashtra }
+  - { id: dl, name: Delhi NCR }
+  - { id: rj, name: Rajasthan }
+  - { id: wb, name: West Bengal }
+  - { id: ka, name: Karnataka }
+
+workshops:
+  - { id: ws-tn-1, name: Chennai Central, region: tn, kind: dealer }
+  - { id: ws-tn-2, name: Madurai Mobile 1, region: tn, kind: mobile }
+  - { id: ws-mh-1, name: Pune West, region: mh, kind: dealer }
+  - { id: ws-mh-2, name: Nashik Mobile 1, region: mh, kind: mobile }
+  - { id: ws-dl-1, name: Gurugram, region: dl, kind: dealer }
+  - { id: ws-rj-1, name: Jaipur, region: rj, kind: dealer }
+  - { id: ws-rj-2, name: Jodhpur Mobile 1, region: rj, kind: mobile }
+  - { id: ws-wb-1, name: Kolkata East, region: wb, kind: dealer }
+  - { id: ws-ka-1, name: Bengaluru North, region: ka, kind: dealer }
+  - { id: ws-ka-2, name: Hubballi Garage, region: ka, kind: independent }
+
+variants:
+  - { id: kwid-10, model: Kwid, name: Kwid 1.0 petrol, tags: [all, petrol] }
+  - { id: triber-10, model: Triber, name: Triber 1.0 petrol, tags: [all, petrol] }
+  - { id: kiger-10, model: Kiger, name: Kiger 1.0 petrol, tags: [all, petrol] }
+  - { id: kiger-10t, model: Kiger, name: Kiger 1.0 turbo petrol, tags: [all, petrol, turbo] }
+  - { id: duster-13t, model: Duster, name: Duster 1.3 turbo petrol, tags: [all, petrol, turbo] }
+  - { id: kiger-ev, model: Kiger EV, name: Kiger EV (planned model), tags: [all, ev], planned: true }
+
+symptoms:
+  - id: jerk_acceleration
+    name: { en: "Jerks when accelerating", hi: "एक्सीलरेटर दबाने पर झटके", ta: "ஆக்சிலரேட்டர் அழுத்தும்போது குலுங்குகிறது" }
+    words:
+      en: [jerk, jerking, jerks, hesitate, hesitation, stumble, misfire, misfiring, jhatka, jhatke, missing]
+      hi: [झटका, झटके, झटका मार, मिसिंग]
+      ta: [குலுங்கு, ஜெர்க், இழுத்து இழுத்து]
+  - id: low_power
+    name: { en: "Low power or poor pickup", hi: "पिकअप कम है", ta: "பிக்கப் குறைவு" }
+    words:
+      en: [no power, low power, less power, loss of power, poor pickup, no pickup, low pickup, weak pickup, pickup kam, sluggish, slow acceleration, power loss]
+      hi: [पिकअप कम, पिकअप नहीं, पावर कम, ताकत कम, पावर नहीं]
+      ta: [பிக்கப் இல்லை, பிக்கப் குறை, பவர் இல்லை, பவர் குறை, இழுக்கவில்லை]
+  - id: rough_idle
+    name: { en: "Engine shakes at idle", hi: "खड़ी गाड़ी में इंजन काँपता है", ta: "நிற்கும்போது இன்ஜின் நடுங்குகிறது" }
+    words:
+      en: [rough idle, shakes at idle, shaking at idle, idle vibration, vibrates at idle, unstable idle, idling problem, rpm up and down, rpm fluctuat, stalls, stalling]
+      hi: [काँप, कांप, आइडल, आरपीएम ऊपर नीचे, बंद हो जाती]
+      ta: [ஐடில், நடுங்கு, ஆர்பிஎம் ஏறி இறங்கு, நின்றுவிடு]
+  - id: no_crank
+    name: { en: "Engine does not crank", hi: "सेल्फ नहीं लगता", ta: "செல்ஃப் எடுக்கவில்லை" }
+    words:
+      en: [not crank, no crank, does not crank, won't crank, self not, self nahi, clicking sound, only click, dead battery]
+      hi: [सेल्फ नहीं, सेल्फ नही, टिक टिक, क्लिक की आवाज]
+      ta: [செல்ஃப் எடுக்க, செல்ஃப் இல்லை, டிக் டிக்]
+  - id: crank_no_start
+    name: { en: "Cranks but does not start", hi: "सेल्फ लगता है पर स्टार्ट नहीं होती", ta: "செல்ஃப் எடுக்கிறது ஆனால் ஸ்டார்ட் ஆகவில்லை" }
+    words:
+      en: [not start, won't start, does not start, hard start, hard to start, difficult to start, start nahi, long crank, starting problem, starting trouble]
+      hi: [स्टार्ट नहीं, स्टार्ट नही, देर से स्टार्ट, स्टार्टिंग]
+      ta: [ஸ்டார்ட் ஆகவில்லை, ஸ்டார்ட் ஆகல, ஸ்டார்டிங்]
+  - id: overheating
+    name: { en: "Engine overheats", hi: "इंजन गरम हो जाता है", ta: "இன்ஜின் சூடாகிறது" }
+    words:
+      en: [overheat, over heat, too hot, engine hot, temperature high, temperature warning, heating up, garam, heat ho]
+      hi: [गरम, गर्म, ओवरहीट, हीट हो]
+      ta: [சூடாகு, சூடு, ஓவர்ஹீட், ஹீட் ஆகு]
+  - id: coolant_loss
+    name: { en: "Coolant level keeps dropping", hi: "कूलेंट बार-बार कम होता है", ta: "கூலன்ட் அடிக்கடி குறைகிறது" }
+    words:
+      en: [coolant low, coolant loss, coolant leak, losing coolant, coolant dropping, water leak, coolant kam, coolant level]
+      hi: [कूलेंट, पानी कम, पानी लीक]
+      ta: [கூலன்ட், தண்ணீர் குறை, தண்ணீர் கசி]
+  - id: white_smoke
+    name: { en: "White smoke from exhaust", hi: "साइलेंसर से सफेद धुआँ", ta: "சைலன்சரில் வெள்ளை புகை" }
+    words:
+      en: [white smoke, safed dhua]
+      hi: [सफेद धुआँ, सफेद धुआं, सफ़ेद धुआँ, सफ़ेद धुआं]
+      ta: [வெள்ளை புகை, வெண்புகை]
+  - id: black_smoke
+    name: { en: "Black smoke from exhaust", hi: "साइलेंसर से काला धुआँ", ta: "சைலன்சரில் கருப்பு புகை" }
+    words:
+      en: [black smoke, kala dhua]
+      hi: [काला धुआँ, काला धुआं]
+      ta: [கருப்பு புகை, கரும்புகை]
+  - id: blue_smoke
+    name: { en: "Blue smoke or oil burning", hi: "नीला धुआँ या तेल जलना", ta: "நீல புகை அல்லது ஆயில் எரிதல்" }
+    words:
+      en: [blue smoke, burning oil, oil burning, oil consumption, engine oil low, neela dhua]
+      hi: [नीला धुआँ, नीला धुआं, तेल जल, ऑयल कम]
+      ta: [நீல புகை, நீலப்புகை, ஆயில் எரி, ஆயில் குறை]
+  - id: whistle
+    name: { en: "Whistle or hiss when accelerating", hi: "एक्सीलरेटर पर सीटी की आवाज़", ta: "ஆக்சிலரேட்டரில் விசில் சத்தம்" }
+    words:
+      en: [whistle, whistling, hiss, hissing, air leak sound, seeti]
+      hi: [सीटी, हवा की आवाज]
+      ta: [விசில், காற்று சத்தம், உஸ்]
+  - id: check_engine_light
+    name: { en: "Check engine light is on", hi: "चेक इंजन लाइट जल रही है", ta: "செக் இன்ஜின் லைட் எரிகிறது" }
+    words:
+      en: [check engine, engine light, warning light, engine lamp, mil on]
+      hi: [चेक इंजन, इंजन लाइट, वार्निंग लाइट]
+      ta: [செக் இன்ஜின், இன்ஜின் லைட், வார்னிங் லைட்]
+  - id: poor_mileage
+    name: { en: "Fuel economy has dropped", hi: "माइलेज कम हो गया", ta: "மைலேஜ் குறைந்துவிட்டது" }
+    words:
+      en: [mileage, fuel economy, fuel consumption, more petrol, average kam]
+      hi: [माइलेज, एवरेज कम, पेट्रोल ज्यादा]
+      ta: [மைலேஜ், பெட்ரோல் அதிக]
+  - id: fuel_smell
+    name: { en: "Petrol smell", hi: "पेट्रोल की गंध", ta: "பெட்ரோல் வாசனை" }
+    words:
+      en: [petrol smell, fuel smell, smell of petrol, smells of fuel]
+      hi: [पेट्रोल की गंध, पेट्रोल की बदबू, पेट्रोल की स्मेल]
+      ta: [பெட்ரோல் வாசனை, பெட்ரோல் நாற்றம்]
+  - id: ac_not_cooling
+    name: { en: "AC does not cool", hi: "एसी ठंडा नहीं करता", ta: "ஏசி குளிரவில்லை" }
+    words:
+      en: [ac not cool, ac is not cool, ac not working, no cooling, ac cooling, air conditioner, a/c, ac thanda, ac weak]
+      hi: [एसी, ए सी, ठंडा नहीं]
+      ta: [ஏசி, ஏ.சி, குளிரவில்லை]
+  - id: weak_airflow
+    name: { en: "Weak air from the vents", hi: "वेंट से हवा कम आती है", ta: "வென்ட்டில் காற்று குறைவு" }
+    words:
+      en: [weak air, low air flow, less air, airflow, air flow, blower]
+      hi: [हवा कम, ब्लोअर]
+      ta: [காற்று குறை, ப்ளோவர்]
+  - id: brake_squeal
+    name: { en: "Brakes squeal", hi: "ब्रेक से चीं-चीं की आवाज़", ta: "பிரேக்கில் கீச் சத்தம்" }
+    words:
+      en: [brake noise, brake squeal, brakes squeal, brake sound, brake screech, squeaky brake, squeal when braking]
+      hi: [ब्रेक से आवाज, ब्रेक में आवाज, ब्रेक से चीं]
+      ta: [பிரேக் சத்தம், பிரேக்கில் சத்தம், பிரேக் கீச்]
+  - id: brake_grind
+    name: { en: "Grinding noise when braking", hi: "ब्रेक पर घिसने की आवाज़", ta: "பிரேக் பிடிக்கும்போது உரசும் சத்தம்" }
+    words:
+      en: [brake grind, brakes grind, grinding when braking, grinding noise brake, metal sound brake, grinding]
+      hi: [घिसने की आवाज, रगड़ की आवाज, लोहे की आवाज]
+      ta: [உரசும் சத்தம், உரசுகிறது]
+  - id: brake_vibration
+    name: { en: "Pedal or wheel shakes when braking", hi: "ब्रेक लगाने पर कंपन", ta: "பிரேக் பிடிக்கும்போது அதிர்வு" }
+    words:
+      en: [vibration when braking, vibrates when braking, shake when braking, shakes when braking, brake vibration, pedal pulsat]
+      hi: [ब्रेक लगाने पर कंपन, ब्रेक पर वाइब्रेशन, ब्रेक मारने पर वाइब्रेशन]
+      ta: [பிரேக் பிடிக்கும்போது அதிர், பிரேக் வைப்ரேஷன்]
+  - id: soft_brake_pedal
+    name: { en: "Brake pedal feels soft or sinks", hi: "ब्रेक पैडल नरम है या नीचे जाता है", ta: "பிரேக் பெடல் மென்மையாக இறங்குகிறது" }
+    words:
+      en: [soft brake, spongy, soft pedal, pedal sinks, pedal goes down, brake not working, brake fail, weak brake, brakes weak]
+      hi: [ब्रेक नरम, पैडल नीचे, ब्रेक नहीं लग, ब्रेक फेल, ब्रेक कम]
+      ta: [பிரேக் பிடிக்கவில்லை, பெடல் இறங்கு, பிரேக் ஃபெயில்]
+  - id: clutch_slip
+    name: { en: "Engine revs but the car does not pull", hi: "रेस बढ़ती है पर गाड़ी नहीं खींचती", ta: "ரேஸ் ஏறுகிறது ஆனால் வண்டி இழுக்கவில்லை" }
+    words:
+      en: [clutch slip, slipping clutch, clutch is slipping, revs but, rpm increases but, burning clutch, clutch smell]
+      hi: [क्लच स्लिप, रेस बढ़ती, क्लच जल]
+      ta: [கிளட்ச் ஸ்லிப், ரேஸ் ஏறு]
+  - id: hard_gear
+    name: { en: "Gears are hard to engage", hi: "गियर मुश्किल से लगता है", ta: "கியர் போடுவது கடினம்" }
+    words:
+      en: [hard gear, gear hard, gear stuck, difficult to change gear, gear shifting, gear not engaging, gear nahi lag, gears are hard]
+      hi: [गियर मुश्किल, गियर नहीं लग, गियर हार्ड, गियर अटक]
+      ta: [கியர் விழவில்லை, கியர் கடின, கியர் ஹார்ட்]
+  - id: battery_light
+    name: { en: "Battery light is on", hi: "बैटरी लाइट जल रही है", ta: "பேட்டரி லைட் எரிகிறது" }
+    words:
+      en: [battery light, battery warning, charging light, not charging battery]
+      hi: [बैटरी लाइट, बैटरी की लाइट, बैटरी चार्ज नहीं]
+      ta: [பேட்டரி லைட், பேட்டரி சார்ஜ் ஆகவில்லை]
+  - id: dim_lights
+    name: { en: "Headlights are dim", hi: "हेडलाइट धीमी है", ta: "ஹெட்லைட் மங்கலாக உள்ளது" }
+    words:
+      en: [dim light, lights dim, dim headlight, headlights are dim, weak headlight]
+      hi: [लाइट धीमी, लाइट कम, हेडलाइट धीमी]
+      ta: [லைட் மங்கல், ஹெட்லைட் மங்கல்]
+  - id: steering_vibration
+    name: { en: "Steering shakes at highway speed", hi: "तेज़ रफ़्तार पर स्टीयरिंग काँपता है", ta: "அதிக வேகத்தில் ஸ்டீயரிங் அதிர்கிறது" }
+    words:
+      en: [steering vibrat, steering shak, steering wheel shak, steering wheel vibrat, vibration at high speed, wobble]
+      hi: [स्टीयरिंग काँप, स्टीयरिंग कांप, स्टीयरिंग वाइब्रेशन, स्टेरिंग]
+      ta: [ஸ்டீயரிங் அதிர், ஸ்டீயரிங் நடுங்கு, ஸ்டீயரிங் வைப்ரேஷன்]
+  - id: pulls_one_side
+    name: { en: "Car pulls to one side", hi: "गाड़ी एक तरफ़ खींचती है", ta: "வண்டி ஒரு பக்கம் இழுக்கிறது" }
+    words:
+      en: [pulls to one side, pulling to one side, pulls left, pulls right, drifts, pulling left, pulling right, uneven tyre, tyre wear]
+      hi: [एक तरफ, एक साइड, टायर घिस]
+      ta: [ஒரு பக்கம் இழு, ஒரு சைடு, டயர் தேய்]
+  - id: suspension_knock
+    name: { en: "Knock from suspension on bumps", hi: "गड्ढों में सस्पेंशन से खट-खट", ta: "பள்ளத்தில் சஸ்பென்ஷனில் தட்டும் சத்தம்" }
+    words:
+      en: [knock, knocking, clunk, suspension noise, noise on bumps, bumps, khat khat, suspension]
+      hi: [खट खट, खट-खट, सस्पेंशन, गड्ढे]
+      ta: [சஸ்பென்ஷன், தட்டும் சத்தம், கட கட, பள்ளத்தில்]
+  - id: hum_with_speed
+    name: { en: "Humming that rises with speed", hi: "रफ़्तार के साथ बढ़ती घूँ-घूँ की आवाज़", ta: "வேகத்துடன் அதிகரிக்கும் ஹம் சத்தம்" }
+    words:
+      en: [hum, humming, droning, wheel noise, whirring, noise increases with speed]
+      hi: [घूँ घूँ, घूं घूं, गूंज, पहिये से आवाज]
+      ta: [ஹம், சக்கரத்தில் சத்தம், வீல் சத்தம்]
+  - id: ev_not_ready
+    name: { en: "EV does not go to READY", hi: "ईवी READY नहीं होती", ta: "EV READY ஆகவில்லை" }
+    words:
+      en: [not ready, no ready, ready light, ev not start, ev does not start, does not go to ready]
+      hi: [रेडी नहीं, ready नहीं]
+      ta: [ரெடி ஆகவில்லை, ready ஆகவில்லை]
+  - id: ev_range_drop
+    name: { en: "Driving range has dropped", hi: "ईवी की रेंज कम हो गई", ta: "EV ரேஞ்ச் குறைந்துவிட்டது" }
+    words:
+      en: [range, range drop, less range, low range, battery drains fast]
+      hi: [रेंज कम, रेंज, बैटरी जल्दी खत्म]
+      ta: [ரேஞ்ச், பேட்டரி சீக்கிரம்]
+  - id: ev_no_charge
+    name: { en: "EV does not charge", hi: "ईवी चार्ज नहीं होती", ta: "EV சார்ஜ் ஆகவில்லை" }
+    words:
+      en: [not charging, does not charge, won't charge, charging stops, charger not, charging problem, charge nahi]
+      hi: [चार्ज नहीं, चार्जिंग रुक, चार्जिंग नहीं]
+      ta: [சார்ஜ் ஆகவில்லை, சார்ஜ் ஏறவில்லை, சார்ஜிங் நின்று]
+  - id: ev_limited_power
+    name: { en: "EV shows limited power warning", hi: "ईवी में लिमिटेड पावर चेतावनी", ta: "EV லிமிடெட் பவர் எச்சரிக்கை" }
+    words:
+      en: [limited power, reduced power, turtle mode, limp mode, power limited]
+      hi: [लिमिटेड पावर, लिंप मोड]
+      ta: [லிமிடெட் பவர், லிம்ப் மோட்]
+
+dtcs:
+  - { code: P0087, name: Fuel rail pressure too low }
+  - { code: P0117, name: Coolant temperature sensor circuit low }
+  - { code: P0128, name: Coolant below thermostat regulating temperature }
+  - { code: P0133, name: Oxygen sensor slow response }
+  - { code: P0135, name: Oxygen sensor heater circuit }
+  - { code: P0171, name: System too lean }
+  - { code: P0172, name: System too rich }
+  - { code: P0217, name: Engine over temperature }
+  - { code: P0234, name: Turbocharger overboost }
+  - { code: P0299, name: Turbocharger underboost }
+  - { code: P0300, name: Random or multiple cylinder misfire }
+  - { code: P0301, name: Cylinder 1 misfire }
+  - { code: P0302, name: Cylinder 2 misfire }
+  - { code: P0303, name: Cylinder 3 misfire }
+  - { code: P0351, name: Ignition coil A circuit }
+  - { code: P0352, name: Ignition coil B circuit }
+  - { code: P0441, name: Evaporative system incorrect purge flow }
+  - { code: P0480, name: Cooling fan 1 control circuit }
+  - { code: P0507, name: Idle speed higher than expected }
+  - { code: P0562, name: System voltage low }
+  - { code: P0615, name: Starter relay circuit }
+  - { code: P0A0A, name: High voltage interlock circuit }
+  - { code: P0A7F, name: Hybrid or EV battery pack deterioration }
+  - { code: P0A93, name: Inverter cooling system performance }
+  - { code: P0AA6, name: High voltage isolation fault }
+
+# yes means the answer to the question is yes.
+checks:
+  - id: coil_swap_moves
+    minutes: 10
+    ask: { en: "Swap the ignition coil to another cylinder. Does the misfire move with it?", hi: "इग्निशन कॉइल दूसरे सिलेंडर में लगाइए। क्या मिसफायर उसके साथ चला गया?", ta: "இக்னிஷன் காயிலை வேறு சிலிண்டருக்கு மாற்றுங்கள். மிஸ்ஃபயர் அதனுடன் மாறுகிறதா?" }
+    how: Switch off the ignition, swap two coils, clear codes, then run the engine and read the misfire code again.
+  - id: plug_worn_look
+    minutes: 12
+    ask: { en: "Remove one spark plug. Is the gap wide or the tip burnt?", hi: "एक स्पार्क प्लग निकालिए। क्या गैप ज़्यादा है या टिप जली हुई है?", ta: "ஒரு ஸ்பார்க் ப்ளக்கை எடுங்கள். கேப் அதிகமாக அல்லது முனை எரிந்துள்ளதா?" }
+    how: Let the engine cool. Compare the gap with the service specification and look for rounded or white electrodes.
+  - id: injector_balance_low
+    minutes: 20
+    ask: { en: "Run an injector balance test. Is one cylinder clearly lower than the others?", hi: "इंजेक्टर बैलेंस टेस्ट कीजिए। क्या एक सिलेंडर बाकी से साफ़ कम है?", ta: "இன்ஜெக்டர் பேலன்ஸ் டெஸ்ட் செய்யுங்கள். ஒரு சிலிண்டர் மற்றவற்றை விட குறைவாக உள்ளதா?" }
+    how: Use the scan tool actuator test. A clogged injector shows a smaller rpm or pressure drop.
+  - id: fuel_pressure_low
+    minutes: 15
+    ask: { en: "Measure the fuel pressure. Is it below specification?", hi: "फ्यूल प्रेशर नापिए। क्या वह तय मान से कम है?", ta: "ஃப்யூயல் பிரஷர் அளவிடுங்கள். அது நிர்ணயித்த அளவை விட குறைவா?" }
+    how: Fit a gauge or read rail pressure on the scan tool with the ignition on and at idle.
+  - id: carbon_throttle
+    minutes: 8
+    ask: { en: "Open the air intake pipe. Is there black carbon around the throttle plate?", hi: "एयर इनटेक पाइप खोलिए। क्या थ्रॉटल प्लेट पर काला कार्बन है?", ta: "ஏர் இன்டேக் பைப்பை திறங்கள். த்ராட்டில் பிளேட்டில் கருப்பு கார்பன் உள்ளதா?" }
+    how: Look with a torch. Do not force the plate open by hand with the ignition on.
+  - id: spray_rpm_change
+    minutes: 10
+    ask: { en: "Spray throttle cleaner near the intake hoses at idle. Does the engine speed change?", hi: "आइडल पर इनटेक होज़ के पास क्लीनर स्प्रे कीजिए। क्या आरपीएम बदलता है?", ta: "ஐடிலில் இன்டேக் ஹோஸ் அருகே கிளீனர் ஸ்ப்ரே செய்யுங்கள். ஆர்பிஎம் மாறுகிறதா?" }
+    how: Use small bursts and keep the spray away from hot exhaust parts. A change in speed shows an air leak.
+  - id: o2_flat
+    minutes: 8
+    ask: { en: "Read the front oxygen sensor live. Is the signal flat or very slow?", hi: "फ्रंट ऑक्सीजन सेंसर का लाइव डेटा देखिए। क्या सिग्नल सपाट या बहुत धीमा है?", ta: "முன் ஆக்சிஜன் சென்சார் லைவ் டேட்டா பாருங்கள். சிக்னல் மாறாமல் அல்லது மிக மெதுவாக உள்ளதா?" }
+    how: Warm the engine fully and watch the signal at 2000 rpm for 30 seconds.
+  - id: purge_flow_idle
+    minutes: 6
+    ask: { en: "Pull the purge valve hose at idle. Is there suction when the valve should be closed?", hi: "आइडल पर पर्ज वाल्व होज़ निकालिए। क्या बंद वाल्व में भी सक्शन है?", ta: "ஐடிலில் பர்ஜ் வால்வ் ஹோஸை எடுங்கள். வால்வ் மூடியிருக்கும்போதும் சக்ஷன் உள்ளதா?" }
+    how: Put a finger over the canister side port. Suction at warm idle with no purge command shows a stuck valve.
+  - id: boost_hose_oil
+    minutes: 8
+    ask: { en: "Check the hoses from turbo to intercooler. Is there a split, a loose clamp or an oil mark?", hi: "टर्बो से इंटरकूलर तक की होज़ देखिए। क्या कट, ढीला क्लैम्प या तेल का निशान है?", ta: "டர்போவிலிருந்து இன்டர்கூலர் வரை ஹோஸ்களை பாருங்கள். வெட்டு, தளர்ந்த கிளாம்ப் அல்லது எண்ணெய் கறை உள்ளதா?" }
+    how: Use a torch and flex the hose by hand. Oil film next to a joint usually marks the leak.
+  - id: wastegate_moves
+    minutes: 12
+    ask: { en: "Command the wastegate from the scan tool. Does the rod stay stuck?", hi: "स्कैन टूल से वेस्टगेट चलाइए। क्या रॉड अटकी रहती है?", ta: "ஸ்கேன் டூலில் வேஸ்ட்கேட்டை இயக்குங்கள். ராட் நகராமல் சிக்கியுள்ளதா?" }
+    how: Engine off and cool. The rod must move smoothly through its full travel.
+  - id: turbo_shaft_play
+    minutes: 25
+    ask: { en: "Remove the turbo inlet hose. Is there shaft play or wet oil inside?", hi: "टर्बो की इनलेट होज़ निकालिए। क्या शाफ्ट में प्ले है या अंदर तेल है?", ta: "டர்போ இன்லெட் ஹோஸை எடுங்கள். ஷாஃப்டில் ஆட்டம் அல்லது உள்ளே எண்ணெய் உள்ளதா?" }
+    how: Engine cold. Move the shaft gently. Blade contact with the housing means the turbo must be replaced.
+  - id: lower_hose_cold
+    minutes: 10
+    ask: { en: "With a hot engine, is the lower radiator hose still cold?", hi: "इंजन गरम होने पर भी क्या रेडिएटर की निचली होज़ ठंडी है?", ta: "இன்ஜின் சூடான பிறகும் ரேடியேட்டரின் கீழ் ஹோஸ் குளிர்ச்சியாக உள்ளதா?" }
+    how: Use an infrared thermometer if you have one. Never open the cap on a hot engine.
+  - id: fan_runs
+    minutes: 5
+    ask: { en: "Switch the AC on at idle. Does the radiator fan stay off?", hi: "आइडल पर एसी चालू कीजिए। क्या रेडिएटर फैन बंद रहता है?", ta: "ஐடிலில் ஏசி போடுங்கள். ரேடியேட்டர் ஃபேன் ஓடாமல் உள்ளதா?" }
+    how: Keep hands and clothes away from the fan. It can start at any time.
+  - id: pump_weep
+    minutes: 10
+    ask: { en: "Look below the water pump. Is there dried coolant or a drip?", hi: "वॉटर पंप के नीचे देखिए। क्या सूखा कूलेंट या टपकन है?", ta: "வாட்டர் பம்ப் கீழே பாருங்கள். காய்ந்த கூலன்ட் அல்லது சொட்டு உள்ளதா?" }
+    how: Check the weep hole and the belt area for coloured stains.
+  - id: milky_oil
+    minutes: 5
+    ask: { en: "Check the oil cap and dipstick. Is the oil milky, or are there bubbles in the coolant tank?", hi: "ऑयल कैप और डिपस्टिक देखिए। क्या तेल दूधिया है या कूलेंट टैंक में बुलबुले हैं?", ta: "ஆயில் கேப் மற்றும் டிப்ஸ்டிக் பாருங்கள். ஆயில் பால் போல உள்ளதா அல்லது கூலன்ட் டேங்கில் குமிழ்கள் உள்ளதா?" }
+    how: Check the coolant tank only when the engine is cold.
+  - id: battery_load_fail
+    minutes: 6
+    ask: { en: "Test the 12 V battery under load. Does it fail or drop below 9.6 V?", hi: "12 V बैटरी का लोड टेस्ट कीजिए। क्या वह फेल है या 9.6 V से नीचे जाती है?", ta: "12 V பேட்டரியை லோட் டெஸ்ட் செய்யுங்கள். அது ஃபெயிலா அல்லது 9.6 V கீழே இறங்குகிறதா?" }
+    how: Clean the terminals first. Use a load tester or watch the voltage while cranking.
+  - id: charging_low
+    minutes: 5
+    ask: { en: "With the engine running, is the battery voltage below 13.2 V?", hi: "इंजन चालू होने पर क्या बैटरी वोल्टेज 13.2 V से कम है?", ta: "இன்ஜின் ஓடும்போது பேட்டரி வோல்டேஜ் 13.2 V க்கு கீழே உள்ளதா?" }
+    how: Measure at the battery posts with headlights and blower on. Some cars lower the voltage on purpose, so load the system.
+  - id: starter_click
+    minutes: 5
+    ask: { en: "Battery is good. When you turn the key, do you hear one click and no crank?", hi: "बैटरी ठीक है। चाबी घुमाने पर क्या सिर्फ़ एक क्लिक आती है और सेल्फ नहीं घूमता?", ta: "பேட்டரி நன்றாக உள்ளது. சாவி திருப்பும்போது ஒரு கிளிக் மட்டும் கேட்டு செல்ஃப் சுற்றவில்லையா?" }
+    how: Check for 12 V at the starter signal wire while a helper turns the key.
+  - id: ac_pressure_low
+    minutes: 12
+    ask: { en: "Connect the AC gauges. Are both pressures low?", hi: "एसी गेज लगाइए। क्या दोनों प्रेशर कम हैं?", ta: "ஏசி கேஜ் இணையுங்கள். இரண்டு பிரஷரும் குறைவாக உள்ளதா?" }
+    how: Wear eye protection and gloves. Read the pressure with the AC on maximum.
+  - id: cabin_filter_dirty
+    minutes: 4
+    ask: { en: "Pull out the cabin filter. Is it blocked with dust?", hi: "केबिन फ़िल्टर निकालिए। क्या वह धूल से जाम है?", ta: "கேபின் ஃபில்டரை எடுங்கள். அது தூசியால் அடைத்துள்ளதா?" }
+    how: The filter sits behind or below the glove box on most cars.
+  - id: pads_thin
+    minutes: 10
+    ask: { en: "Look at the brake pads. Is the friction material thinner than 3 mm?", hi: "ब्रेक पैड देखिए। क्या लाइनिंग 3 mm से पतली है?", ta: "பிரேக் பேட்களை பாருங்கள். லைனிங் 3 mm விட மெல்லியதா?" }
+    how: Lift the car on stands. Check inner and outer pads on both sides.
+  - id: disc_runout
+    minutes: 15
+    ask: { en: "Measure disc runout. Is it above the limit, or is the disc deeply scored?", hi: "डिस्क रनआउट नापिए। क्या वह सीमा से ज़्यादा है या डिस्क पर गहरी लकीरें हैं?", ta: "டிஸ்க் ரன்அவுட் அளவிடுங்கள். அது வரம்பை மீறுகிறதா அல்லது ஆழமான கீறல்கள் உள்ளதா?" }
+    how: Use a dial gauge near the disc edge. Clean rust off the hub first.
+  - id: pedal_pumps_up
+    minutes: 5
+    ask: { en: "Pump the brake pedal three times. Does it become harder?", hi: "ब्रेक पैडल तीन बार दबाइए। क्या वह सख्त हो जाता है?", ta: "பிரேக் பெடலை மூன்று முறை அழுத்துங்கள். அது கடினமாகிறதா?" }
+    how: Do this with the car parked. A pedal that hardens shows air or low fluid.
+  - id: clutch_slip_test
+    minutes: 5
+    ask: { en: "In third gear with the handbrake on, release the clutch slowly. Does the engine keep running?", hi: "हैंडब्रेक लगाकर तीसरे गियर में क्लच धीरे छोड़िए। क्या इंजन चलता रहता है?", ta: "ஹேண்ட்பிரேக் போட்டு மூன்றாவது கியரில் கிளட்சை மெதுவாக விடுங்கள். இன்ஜின் ஓடிக்கொண்டே உள்ளதா?" }
+    how: Clear the area in front of the car. Do this once only, for two seconds. A good clutch stalls the engine.
+  - id: clutch_travel_bad
+    minutes: 6
+    ask: { en: "Check the clutch pedal free play and cable or fluid line. Is the travel wrong, or is there a leak?", hi: "क्लच पैडल का फ्री प्ले और केबल या फ्लूइड लाइन देखिए। क्या ट्रैवल गलत है या लीक है?", ta: "கிளட்ச் பெடல் ஃப்ரீ பிளே, கேபிள் அல்லது ஃப்ளூயிட் லைன் பாருங்கள். டிராவல் தவறா அல்லது கசிவு உள்ளதா?" }
+    how: Compare with the service specification for this variant.
+  - id: wheel_play_noise
+    minutes: 10
+    ask: { en: "Lift the wheel and spin it by hand. Is there a rough sound or side play?", hi: "पहिया उठाकर हाथ से घुमाइए। क्या खुरदरी आवाज़ या साइड प्ले है?", ta: "சக்கரத்தை தூக்கி கையால் சுற்றுங்கள். கரகரப்பு சத்தம் அல்லது ஆட்டம் உள்ளதா?" }
+    how: Support the car on a stand. Hold the wheel at 12 and 6 o'clock to feel play.
+  - id: weights_missing
+    minutes: 8
+    ask: { en: "Check the front wheels. Is a balance weight missing or a rim bent?", hi: "अगले पहिये देखिए। क्या बैलेंस वेट गायब है या रिम मुड़ा है?", ta: "முன் சக்கரங்களை பாருங்கள். பேலன்ஸ் வெயிட் இல்லையா அல்லது ரிம் வளைந்துள்ளதா?" }
+    how: Also look for mud packed inside the rim and for tyre bulges.
+  - id: bush_cracked
+    minutes: 10
+    ask: { en: "Use a pry bar on the lower arm. Is the bush cracked or moving too much?", hi: "लोअर आर्म पर प्राई बार लगाइए। क्या बुश फटा है या ज़्यादा हिलता है?", ta: "லோயர் ஆர்மில் பிரை பார் வையுங்கள். புஷ் கிழிந்துள்ளதா அல்லது அதிகமாக ஆடுகிறதா?" }
+    how: Car on stands, wheels hanging. Compare the left and right sides.
+  - id: tyre_edge_wear
+    minutes: 3
+    ask: { en: "Look at the front tyres. Is one edge worn more than the other?", hi: "अगले टायर देखिए। क्या एक किनारा ज़्यादा घिसा है?", ta: "முன் டயர்களை பாருங்கள். ஒரு ஓரம் அதிகமாக தேய்ந்துள்ளதா?" }
+    how: Check the tyre pressure first. Uneven pressure can also pull the car.
+  - id: ev_connector_loose
+    minutes: 10
+    ask: { en: "With the ignition off, look at the orange connector locks from outside. Is any lock open or damaged?", hi: "इग्निशन बंद करके नारंगी कनेक्टर के लॉक बाहर से देखिए। क्या कोई लॉक खुला या टूटा है?", ta: "இக்னிஷன் ஆஃப் செய்து ஆரஞ்சு கனெக்டர் லாக்குகளை வெளியிலிருந்து பாருங்கள். ஏதேனும் லாக் திறந்தோ உடைந்தோ உள்ளதா?" }
+    how: Look only. Do not touch or unplug any orange cable before high voltage isolation.
+  - id: ev_isolation_low
+    minutes: 8
+    ask: { en: "Read insulation resistance on the scan tool. Is it below the limit?", hi: "स्कैन टूल पर इंसुलेशन रेज़िस्टेंस पढ़िए। क्या वह सीमा से कम है?", ta: "ஸ்கேன் டூலில் இன்சுலேஷன் ரெசிஸ்டன்ஸ் படியுங்கள். அது வரம்பை விட குறைவா?" }
+    how: Read the value from the battery controller. Do not measure by hand at this stage.
+  - id: ev_cell_spread
+    minutes: 8
+    ask: { en: "Read the cell voltages on the scan tool. Is the gap between highest and lowest cell too large?", hi: "स्कैन टूल पर सेल वोल्टेज पढ़िए। क्या सबसे ऊँचे और सबसे नीचे सेल में ज़्यादा अंतर है?", ta: "ஸ்கேன் டூலில் செல் வோல்டேஜ் படியுங்கள். அதிக மற்றும் குறைந்த செல் இடையே அதிக வித்தியாசம் உள்ளதா?" }
+    how: Read at rest near full charge and compare with the limit for the pack.
+  - id: ev_dc_ok_ac_fail
+    minutes: 15
+    ask: { en: "Try both AC and DC charging. Does DC charging work while AC charging fails?", hi: "एसी और डीसी दोनों चार्जिंग आज़माइए। क्या डीसी चलती है पर एसी फेल है?", ta: "AC மற்றும் DC சார்ஜிங் இரண்டையும் முயற்சியுங்கள். DC வேலை செய்து AC ஃபெயிலாகிறதா?" }
+    how: Use a charger that is known to work with another car.
+  - id: ev_coolant_low
+    minutes: 5
+    ask: { en: "Check the battery coolant tank. Is the level low, or is the pump silent?", hi: "बैटरी कूलेंट टैंक देखिए। क्या लेवल कम है या पंप चुप है?", ta: "பேட்டரி கூலன்ட் டேங்க் பாருங்கள். அளவு குறைவா அல்லது பம்ப் ஓடவில்லையா?" }
+    how: Look at the tank level from outside and command the pump from the scan tool.
+
+# Shown before any high voltage procedure. All must be confirmed.
+hv_safety:
+  - { id: certified, text: { en: "I hold a high voltage certification", hi: "मेरे पास हाई वोल्टेज सर्टिफिकेट है", ta: "என்னிடம் ஹை வோல்டேஜ் சான்றிதழ் உள்ளது" } }
+  - { id: gloves, text: { en: "Class 0 insulated gloves are tested and on", hi: "क्लास 0 इंसुलेटेड दस्ताने जाँचे और पहने हैं", ta: "Class 0 இன்சுலேட்டட் கையுறைகள் சோதித்து அணிந்துள்ளேன்" } }
+  - { id: disconnected, text: { en: "Service disconnect is removed and locked away", hi: "सर्विस डिस्कनेक्ट निकालकर लॉक कर दिया है", ta: "சர்வீஸ் டிஸ்கனெக்ட் எடுத்து பூட்டி வைத்துள்ளேன்" } }
+  - { id: waited, text: { en: "I waited the full discharge time for this car", hi: "इस गाड़ी का पूरा डिस्चार्ज समय इंतज़ार किया है", ta: "இந்த வண்டிக்கான முழு டிஸ்சார்ஜ் நேரம் காத்திருந்தேன்" } }
+  - { id: zero_volts, text: { en: "I measured zero volts at the test point", hi: "टेस्ट पॉइंट पर शून्य वोल्ट नापा है", ta: "டெஸ்ட் பாயிண்ட்டில் பூஜ்ஜிய வோல்ட் அளந்தேன்" } }
+
+parts:
+  - { id: spark_plug_set, name: Spark plug set, price: 1200 }
+  - { id: ignition_coil, name: Ignition coil, price: 2400 }
+  - { id: injector, name: Fuel injector, price: 3800, reman_price: 2100 }
+  - { id: fuel_pump, name: Fuel pump module, price: 6500 }
+  - { id: throttle_gasket, name: Throttle body gasket, price: 250 }
+  - { id: o2_sensor, name: Front oxygen sensor, price: 4200 }
+  - { id: vacuum_hose, name: Vacuum hose set, price: 600 }
+  - { id: purge_valve, name: Purge valve, price: 1900 }
+  - { id: boost_hose, name: Turbo to intercooler hose with clamps, price: 2600 }
+  - { id: wastegate_actuator, name: Wastegate actuator, price: 7800 }
+  - { id: turbocharger, name: Turbocharger, price: 48000, reman_price: 27000 }
+  - { id: thermostat, name: Thermostat with housing, price: 2200 }
+  - { id: radiator_fan, name: Radiator fan motor, price: 4800 }
+  - { id: water_pump, name: Water pump, price: 3400 }
+  - { id: head_gasket_kit, name: Head gasket kit, price: 5200 }
+  - { id: battery_12v, name: 12 V battery, price: 5400 }
+  - { id: alternator, name: Alternator, price: 14500, reman_price: 8200 }
+  - { id: starter_motor, name: Starter motor, price: 9800, reman_price: 5600 }
+  - { id: refrigerant, name: Refrigerant and seal kit, price: 2800 }
+  - { id: cabin_filter, name: Cabin filter, price: 450 }
+  - { id: brake_pads, name: Front brake pad set, price: 2300 }
+  - { id: brake_discs, name: Front brake disc pair, price: 5600 }
+  - { id: brake_fluid, name: Brake fluid, price: 500 }
+  - { id: clutch_kit, name: Clutch kit, price: 7400 }
+  - { id: clutch_cable, name: Clutch cable, price: 900 }
+  - { id: wheel_bearing, name: Front wheel bearing, price: 2700 }
+  - { id: balance_weights, name: Balance weights, price: 200 }
+  - { id: lower_arm, name: Lower arm with bushes, price: 3600 }
+  - { id: hv_connector_lock, name: High voltage connector lock kit, price: 3200 }
+  - { id: hv_cable, name: High voltage cable, price: 18000 }
+  - { id: battery_module, name: Battery module, price: 95000, reman_price: 58000 }
+  - { id: onboard_charger, name: Onboard charger, price: 62000, reman_price: 36000 }
+  - { id: ev_coolant_pump, name: Battery coolant pump, price: 8600 }
