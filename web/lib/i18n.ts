@@ -164,6 +164,14 @@ const en = {
   partReady: "Part is ready",
   partOrdered: "Part ordered",
   passportProblem: "This car has a problem",
+  offline: "No network. Ustaad works from this phone.",
+  offlineSince: "Data from {date}.",
+  queueWaiting: "Jobs waiting to be sent: {n}",
+  queueSignIn: "Sign in to send",
+  queueSent: "Jobs sent: {n}",
+  queueRefused: "Jobs that could not be added: {n}",
+  savedHere: "Saved on this phone",
+  savedHereHelp: "The job is sent when the network is back. The service passport is made then.",
 };
 
 export type Key = keyof typeof en;
@@ -329,6 +337,14 @@ const hi: Record<Key, string> = {
   partReady: "पार्ट तैयार",
   partOrdered: "पार्ट मँगाया",
   passportProblem: "इस गाड़ी में दिक्कत है",
+  offline: "नेटवर्क नहीं है। उस्ताद इसी फ़ोन से चल रहा है।",
+  offlineSince: "डेटा {date} का है।",
+  queueWaiting: "भेजने के लिए जॉब: {n}",
+  queueSignIn: "भेजने के लिए साइन इन करें",
+  queueSent: "जॉब भेजे गए: {n}",
+  queueRefused: "जो जॉब जुड़ नहीं सके: {n}",
+  savedHere: "इस फ़ोन में सेव हो गया",
+  savedHereHelp: "नेटवर्क आने पर जॉब भेजा जाएगा। सर्विस पासपोर्ट तभी बनेगा।",
 };
 
 const ta: Record<Key, string> = {
@@ -492,6 +508,14 @@ const ta: Record<Key, string> = {
   partReady: "பாகம் தயார்",
   partOrdered: "பாகம் ஆர்டர்",
   passportProblem: "இந்த வண்டியில் பிரச்சனை",
+  offline: "நெட்வொர்க் இல்லை. உஸ்தாத் இந்த ஃபோனிலிருந்தே வேலை செய்கிறது.",
+  offlineSince: "தரவு {date} அன்றையது.",
+  queueWaiting: "அனுப்ப காத்திருக்கும் ஜாப்கள்: {n}",
+  queueSignIn: "அனுப்ப உள்நுழையுங்கள்",
+  queueSent: "அனுப்பப்பட்ட ஜாப்கள்: {n}",
+  queueRefused: "சேர்க்க முடியாத ஜாப்கள்: {n}",
+  savedHere: "இந்த ஃபோனில் சேமிக்கப்பட்டது",
+  savedHereHelp: "நெட்வொர்க் வந்ததும் ஜாப் அனுப்பப்படும். சர்வீஸ் பாஸ்போர்ட் அப்போது உருவாகும்.",
 };
 
 const screens: Record<string, Record<Key, string>> = { en, hi, ta };

@@ -1,3 +1,5 @@
+import { answerOffline, useNetwork } from "@/lib/offline";
+
 export type Severity = "stop" | "soon" | "plan";
 export type AnswerResult = "yes" | "no" | "skip";
 export type Outcome = "fixed" | "not_fixed" | "handover";
@@ -182,18 +184,37 @@ async function read<T>(response: Response): Promise<T> {
   throw new ApiError(response.status, detail);
 }
 
-export async function get<T>(path: string): Promise<T> {
-  return read<T>(await fetch(`/api${path}`));
+/** True if the API did not answer at all, so the request itself may be fine. */
+export function isUnreachable(error: unknown): boolean {
+  return error instanceof TypeError || (error instanceof ApiError && error.status === 502);
 }
 
-export async function post<T>(path: string, body: unknown): Promise<T> {
+async function call<T>(path: string, init?: RequestInit, body?: unknown): Promise<T> {
+  try {
+    const result = await read<T>(await fetch(`/api${path}`, init));
+    if (useNetwork.getState().offline) useNetwork.setState({ offline: false });
+    return result;
+  } catch (error) {
+    if (!isUnreachable(error) || body instanceof FormData) throw error;
+    const answer = await answerOffline(path, body);
+    if (answer === undefined) throw error;
+    useNetwork.setState({ offline: true });
+    return answer as T;
+  }
+}
+
+export const get = <T>(path: string): Promise<T> => call<T>(path);
+
+export function post<T>(path: string, body: unknown): Promise<T> {
   const form = body instanceof FormData;
-  return read<T>(
-    await fetch(`/api${path}`, {
+  return call<T>(
+    path,
+    {
       method: "POST",
       headers: form ? undefined : { "content-type": "application/json" },
       body: form ? body : JSON.stringify(body),
-    }),
+    },
+    body,
   );
 }
 

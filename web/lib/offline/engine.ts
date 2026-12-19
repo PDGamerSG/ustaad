@@ -1,0 +1,338 @@
+/**
+ * The diagnosis engine for phones without a network.
+ *
+ * A copy of api/ustaad/engine.py and of the word matcher in api/ustaad/language.py.
+ * engine.test.ts checks it against answers of the Python version, so change both.
+ */
+
+import type {
+  AnswerResult,
+  Catalog,
+  Check,
+  Diagnosis,
+  Reason,
+  Repair,
+  Severity,
+  Understanding,
+} from "@/lib/api";
+
+type Links = Record<string, number>;
+
+export type OfflineFault = {
+  id: string;
+  name: string;
+  system: string;
+  component: string;
+  applies: string;
+  severity: Severity;
+  rate: number;
+  hv: boolean;
+  symptoms: Links;
+  dtcs: Links;
+  checks: Links;
+  repair: {
+    minutes: number;
+    tools: string[];
+    steps: Repair["steps"];
+    parts: Repair["parts"];
+  };
+};
+
+export type Bundle = {
+  made_at?: string;
+  catalog?: Catalog;
+  lang: string;
+  limits: Record<string, number>;
+  tags: Record<string, string[]>;
+  words: Record<string, { names: string[]; words: string[] }>;
+  symptoms: Record<string, string>;
+  dtcs: Record<string, string>;
+  checks: Record<string, Check>;
+  safety: Repair["safety"];
+  faults: OfflineFault[];
+  evidence: {
+    variant_fault: Record<string, Links>;
+    fault: Links;
+    fault_symptom: Record<string, Links>;
+    fault_dtc: Record<string, Links>;
+  };
+};
+
+export type Observations = {
+  variant_id: string;
+  symptoms: string[];
+  dtcs: string[];
+  answers: { check_id: string; result: AnswerResult }[];
+};
+
+const UNKNOWN = "unknown";
+const sum = (values: Iterable<number>) => [...values].reduce((a, b) => a + b, 0);
+
+function normalise(scores: Map<string, number>): Map<string, number> {
+  const total = sum(scores.values());
+  return new Map([...scores].map(([f, p]) => [f, total > 0 ? p / total : 1 / scores.size]));
+}
+
+function entropy(dist: Map<string, number>): number {
+  let bits = 0;
+  for (const p of dist.values()) if (p > 0) bits -= p * Math.log2(p);
+  return bits;
+}
+
+const round4 = (n: number) => Math.round(n * 1e4) / 1e4;
+
+export class OfflineEngine {
+  private readonly faults = new Map<string, OfflineFault>();
+
+  constructor(private readonly b: Bundle) {
+    for (const f of b.faults) this.faults.set(f.id, f);
+  }
+
+  private faultsFor(variant: string) {
+    const tags = this.b.tags[variant] ?? [];
+    return this.b.faults.filter((f) => tags.includes(f.applies));
+  }
+
+  // --- probabilities ------------------------------------------------------
+
+  private priors(variant: string, faults: OfflineFault[]): Map<string, number> {
+    const { PRIOR_STRENGTH, VARIANT_STRENGTH, UNKNOWN_PRIOR } = this.b.limits;
+    const seen = this.b.evidence.variant_fault;
+    const rates = sum(faults.map((f) => f.rate));
+    const jobs = new Map(Object.entries(seen).map(([v, counts]) => [v, sum(Object.values(counts))]));
+    const here = seen[variant] ?? {};
+    const priors = new Map<string, number>();
+    for (const f of faults) {
+      const others = [...jobs.keys()].filter(
+        (v) => v !== variant && this.b.tags[v]?.includes(f.applies),
+      );
+      const cases = sum(others.map((v) => seen[v][f.id] ?? 0));
+      const similar =
+        ((PRIOR_STRENGTH * f.rate) / rates + cases) /
+        (PRIOR_STRENGTH + sum(others.map((v) => jobs.get(v)!)));
+      priors.set(
+        f.id,
+        (VARIANT_STRENGTH * similar + (here[f.id] ?? 0)) /
+          (VARIANT_STRENGTH + (jobs.get(variant) ?? 0)),
+      );
+    }
+    const total = sum(priors.values());
+    return new Map([...priors].map(([f, p]) => [f, ((1 - UNKNOWN_PRIOR) * p) / total]));
+  }
+
+  private link(f: OfflineFault, kind: "symptom" | "dtc", key: string): number {
+    const { LINK_STRENGTH, SYMPTOM_LEAK, DTC_LEAK } = this.b.limits;
+    const e = this.b.evidence;
+    const [seed, counts] =
+      kind === "symptom"
+        ? [f.symptoms[key] ?? SYMPTOM_LEAK, e.fault_symptom]
+        : [f.dtcs[key] ?? DTC_LEAK, e.fault_dtc];
+    return (
+      (LINK_STRENGTH * seed + (counts[f.id]?.[key] ?? 0)) / (LINK_STRENGTH + (e.fault[f.id] ?? 0))
+    );
+  }
+
+  private pYes(fault: string, check: string): number {
+    if (fault === UNKNOWN) return this.b.limits.UNKNOWN_CHECK;
+    return this.faults.get(fault)!.checks[check] ?? this.b.limits.CHECK_LEAK;
+  }
+
+  private posterior(o: Observations): Map<string, number> {
+    const { UNKNOWN_PRIOR, UNKNOWN_SYMPTOM, UNKNOWN_DTC } = this.b.limits;
+    const faults = this.faultsFor(o.variant_id);
+    const symptoms = new Set(o.symptoms);
+    const dtcs = new Set(o.dtcs);
+    const scores = this.priors(o.variant_id, faults);
+    for (const f of faults) {
+      let p = scores.get(f.id)!;
+      for (const s of symptoms) p *= this.link(f, "symptom", s);
+      for (const d of dtcs) p *= this.link(f, "dtc", d);
+      scores.set(f.id, p);
+    }
+    scores.set(
+      UNKNOWN,
+      UNKNOWN_PRIOR * UNKNOWN_SYMPTOM ** symptoms.size * UNKNOWN_DTC ** dtcs.size,
+    );
+    for (const a of o.answers) {
+      if (a.result === "skip") continue;
+      for (const [f, score] of scores) {
+        const p = this.pYes(f, a.check_id);
+        scores.set(f, score * (a.result === "yes" ? p : 1 - p));
+      }
+    }
+    return normalise(scores);
+  }
+
+  // --- choosing the next check --------------------------------------------
+
+  private gain(post: Map<string, number>, check: string): number {
+    const yes = new Map([...post].map(([f, p]) => [f, p * this.pYes(f, check)]));
+    const no = new Map([...post].map(([f, p]) => [f, p * (1 - this.pYes(f, check))]));
+    const pYes = sum(yes.values());
+    return entropy(post) - (pYes * entropy(normalise(yes)) + (1 - pYes) * entropy(normalise(no)));
+  }
+
+  private bestCheck(post: Map<string, number>, asked: Set<string>): string | null {
+    const { MIN_GAIN_BITS, SETUP_MINUTES } = this.b.limits;
+    const options = new Set<string>();
+    for (const f of post.keys()) {
+      for (const c of Object.keys(this.faults.get(f)?.checks ?? {})) if (!asked.has(c)) options.add(c);
+    }
+    const scored: [number, string][] = [];
+    for (const c of options) {
+      const gain = this.gain(post, c);
+      if (gain >= MIN_GAIN_BITS) scored.push([gain / (SETUP_MINUTES + this.b.checks[c].minutes), c]);
+    }
+    return highest(scored);
+  }
+
+  private confirmingCheck(fault: string, asked: Set<string>): string | null {
+    const options = Object.entries(this.faults.get(fault)!.checks)
+      .filter(([c, p]) => p >= this.b.limits.CONFIRMING_CHECK && !asked.has(c))
+      .map(([c, p]): [number, string] => [p, c]);
+    return highest(options);
+  }
+
+  // --- result -------------------------------------------------------------
+
+  private reasons(f: OfflineFault, o: Observations): Reason[] {
+    const { CONFIRMING_CHECK, CHECK_LEAK } = this.b.limits;
+    return [
+      ...[...new Set(o.symptoms)].map(
+        (id): Reason => ({
+          kind: "symptom",
+          id,
+          label: this.b.symptoms[id] ?? id,
+          supports: id in f.symptoms,
+        }),
+      ),
+      ...[...new Set(o.dtcs)].map(
+        (id): Reason => ({ kind: "dtc", id, label: this.b.dtcs[id] ?? id, supports: id in f.dtcs }),
+      ),
+      ...o.answers
+        .filter((a) => a.result !== "skip")
+        .map(
+          (a): Reason => ({
+            kind: "check",
+            id: a.check_id,
+            label: this.b.checks[a.check_id]?.ask ?? a.check_id,
+            supports:
+              (a.result === "yes") === (f.checks[a.check_id] ?? CHECK_LEAK) >= CONFIRMING_CHECK,
+          }),
+        ),
+    ];
+  }
+
+  diagnose(o: Observations): Diagnosis {
+    const { CONFIRMING_CHECK, MAX_CHECKS, CONFIDENT, LIKELY } = this.b.limits;
+    const measured = o.answers.some((a) => a.result === "yes");
+    if (!o.symptoms.length && !o.dtcs.length && !measured) {
+      return { status: "need_symptom", candidates: [], unknown_probability: 0, next_check: null };
+    }
+    const post = this.posterior(o);
+    const ranked = [...post]
+      .filter(([f]) => f !== UNKNOWN)
+      .sort(([f, p], [g, q]) => q - p || (f < g ? -1 : 1));
+    const candidates = ranked
+      .slice(0, 5)
+      .filter(([, p]) => p >= 0.01)
+      .map(([id, p]) => {
+        const f = this.faults.get(id)!;
+        return {
+          fault_id: id,
+          name: f.name,
+          system: f.system,
+          component: f.component,
+          severity: f.severity,
+          hv: f.hv,
+          probability: round4(p),
+          reasons: this.reasons(f, o),
+        };
+      });
+    const result = (status: Diagnosis["status"], check: string | null = null): Diagnosis => ({
+      status,
+      candidates,
+      unknown_probability: round4(post.get(UNKNOWN)!),
+      next_check: check ? this.b.checks[check] : null,
+    });
+
+    const asked = new Set(o.answers.map((a) => a.check_id));
+    const [top, topP] = ranked[0];
+    const topChecks = this.faults.get(top)!.checks;
+    const confirmed = o.answers.some(
+      (a) => a.result === "yes" && (topChecks[a.check_id] ?? 0) >= CONFIRMING_CHECK,
+    );
+    const sure = topP >= CONFIDENT;
+    if (asked.size >= MAX_CHECKS && !(sure && confirmed)) return result("handover");
+    if (sure) {
+      if (confirmed) return result("diagnosed");
+      const check = this.confirmingCheck(top, asked);
+      if (check) return result("ask", check);
+    }
+    const check = this.bestCheck(post, asked);
+    if (check) return result("ask", check);
+    return result(topP >= LIKELY && confirmed ? "diagnosed" : "handover");
+  }
+
+  /** The same lock as on the server: no high voltage steps before every point is confirmed. */
+  repair(faultId: string, confirmed: string[]): Repair | null {
+    const f = this.faults.get(faultId);
+    if (!f) return null;
+    const safety = f.hv ? this.b.safety : [];
+    if (!safety.every((s) => confirmed.includes(s.id))) {
+      return { locked: true, safety, minutes: null, tools: [], steps: [], parts: [] };
+    }
+    return { locked: false, safety, ...f.repair };
+  }
+
+  // --- words --------------------------------------------------------------
+
+  understand(text: string, variant: string): Understanding {
+    const clean = clearText(text);
+    const known = new Set(this.faultsFor(variant).flatMap((f) => Object.keys(f.symptoms)));
+    const symptoms = Object.entries(this.b.words)
+      .filter(
+        ([id, { names, words }]) =>
+          known.has(id) &&
+          (names.some((n) => clean.includes(clearText(n))) || words.some((w) => contains(clean, w))),
+      )
+      .map(([id]) => id);
+    const codes = text.toUpperCase().match(/\b[PCBU][0-3][0-9A-F]{3}\b/g) ?? [];
+    return {
+      symptoms,
+      dtcs: [...new Set(codes)].filter((c) => c in this.b.dtcs),
+      source: "offline",
+    };
+  }
+}
+
+/** The highest score. On a tie the later id wins, as in Python's max() over pairs. */
+function highest(scored: [number, string][]): string | null {
+  let best: [number, string] | null = null;
+  for (const s of scored) {
+    if (!best || s[0] > best[0] || (s[0] === best[0] && s[1] > best[1])) best = s;
+  }
+  return best && best[1];
+}
+
+function clearText(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize("NFKD")
+    .replaceAll("\u093c", "")
+    .replaceAll("\u0901", "\u0902")
+    .replaceAll("’", "'")
+    .normalize("NFC")
+    .replace(/[\s-]+/g, " ");
+}
+
+function contains(text: string, word: string): boolean {
+  let phrase = clearText(word);
+  if (/[^\x00-\x7f]/.test(phrase)) {
+    if (/^[\u0b80-\u0bff]/.test(phrase)) phrase = phrase.replace(/[\u0bbe-\u0bcd]+$/, "");
+    return text.includes(phrase);
+  }
+  const escaped = phrase.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+  const end = phrase.length <= 5 ? "(?![\\p{L}\\p{N}_])" : "";
+  return new RegExp(`(?<![\\p{L}\\p{N}_])${escaped}${end}`, "u").test(text);
+}

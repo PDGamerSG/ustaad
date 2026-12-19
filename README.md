@@ -38,6 +38,18 @@ cd web && pnpm install && pnpm dev
 
 No keys are needed. Without them the app uses an in-memory graph, a built-in symptom matcher (English, Hindi, Tamil) and the browser's own speech.
 
+## Without a network
+
+Open `/workshop` once with a network. After that the app opens and diagnoses without one, in English, Hindi and Tamil. Jobs that are closed offline wait on the phone and are sent when the network is back and the workshop is signed in. Voice, bookings, the in-car screen and the console need a network.
+
+Offline use needs `https` or `localhost`, and a production build (`docker compose up` or `pnpm build && pnpm start`).
+
+The browser runs its own copy of the engine. After a change to the engine, the matcher or the seed, run this, or the tests fail:
+
+```bash
+cd api && uv run python -m ustaad.offline
+```
+
 ## Add keys
 
 Copy `.env.example` to `.env` and fill in what you have.
@@ -99,4 +111,8 @@ Tests:
 
 ```bash
 cd api && uv run pytest
+```
+
+```bash
+cd web && pnpm test
 ```

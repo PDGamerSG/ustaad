@@ -23,6 +23,8 @@ type Job = {
   fixedBefore: number | null;
   passportId: string | null;
   odometer: string;
+  /** Closed without a network. The job waits in the outbox. */
+  queued: boolean;
 };
 
 type State = Job & {
@@ -45,6 +47,7 @@ const emptyJob: Job = {
   fixedBefore: null,
   passportId: null,
   odometer: "",
+  queued: false,
 };
 
 const merge = (a: string[], b: string[]) => [...new Set([...a, ...b])];
@@ -69,8 +72,8 @@ export const useApp = create<State>()(
     }),
     {
       name: "ustaad",
-      version: 2,
-      migrate: (old) => ({ ...(old as State), passportId: null, odometer: "" }),
+      version: 3,
+      migrate: (old) => ({ ...(old as State), passportId: null, odometer: "", queued: false }),
     },
   ),
 );
