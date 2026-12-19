@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Plus, X } from "lucide-react";
+import { ArrowRight, CloudCheck, Plus, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -12,6 +12,7 @@ import { WarningLights } from "@/components/warning-lights";
 import { Incoming } from "@/components/workshop/incoming";
 import { useText } from "@/hooks/use-text";
 import { type Catalog, post, type Understanding } from "@/lib/api";
+import { useNetwork } from "@/lib/offline";
 import { useApp } from "@/lib/store";
 
 const EXAMPLES: { variantId: string; text: Record<string, string> }[] = [
@@ -176,6 +177,7 @@ export function Complaint({ catalog }: { catalog: Catalog }) {
         )}
 
         {!hasEvidence && <Incoming catalog={catalog} />}
+        {!hasEvidence && <OfflineReady />}
       </div>
 
       <form
@@ -225,6 +227,19 @@ export function Complaint({ catalog }: { catalog: Catalog }) {
         )}
       </form>
     </>
+  );
+}
+
+/** Tells a mobile workshop that it can leave the network behind. */
+function OfflineReady() {
+  const t = useText();
+  const { offline, madeAt, appKept } = useNetwork();
+  if (offline || !madeAt || !appKept) return null;
+  return (
+    <p className="mt-8 flex items-center gap-2 text-muted-foreground">
+      <CloudCheck className="size-5 shrink-0" aria-hidden />
+      {t("offlineReady")}
+    </p>
   );
 }
 
