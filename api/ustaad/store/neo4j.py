@@ -13,6 +13,8 @@ from ustaad.models import (
     BookingStatus,
     Case,
     Evidence,
+    Fleet,
+    FleetCar,
     Knowledge,
     Mechanic,
     Notice,
@@ -42,6 +44,9 @@ CONSTRAINTS = [
     "CREATE CONSTRAINT IF NOT EXISTS FOR (n:Notice) REQUIRE n.id IS UNIQUE",
     "CREATE CONSTRAINT IF NOT EXISTS FOR (n:Mechanic) REQUIRE n.id IS UNIQUE",
     "CREATE CONSTRAINT IF NOT EXISTS FOR (n:Mechanic) REQUIRE n.link IS UNIQUE",
+    "CREATE CONSTRAINT IF NOT EXISTS FOR (n:Fleet) REQUIRE n.id IS UNIQUE",
+    "CREATE CONSTRAINT IF NOT EXISTS FOR (n:FleetCar) REQUIRE n.id IS UNIQUE",
+    "CREATE CONSTRAINT IF NOT EXISTS FOR (n:FleetCar) REQUIRE n.key IS UNIQUE",
     "CREATE INDEX case_closed_at IF NOT EXISTS FOR (n:Case) ON (n.closed_at)",
 ]
 
@@ -566,3 +571,81 @@ class Neo4jStore:
 
     def forget_mechanic(self, mechanic_id: str) -> None:
         self._write("MATCH (m:Mechanic {id: $id}) DETACH DELETE m", id=mechanic_id)
+
+    # --- fleets ----------------------------------------------------------
+
+    def add_fleet(self, fleet: Fleet) -> None:
+        self._write(
+            "CREATE (:Fleet {id: $id, name: $name, example: $example, created_at: $created_at})",
+            **fleet.model_dump(),
+        )
+
+    def fleet(self, fleet_id: str) -> Fleet | None:
+        rows = self._read(
+            "MATCH (n:Fleet {id: $id}) RETURN n.id AS id, n.name AS name, n.example AS example, "
+            "n.created_at AS created_at",
+            id=fleet_id,
+        )
+        if not rows:
+            return None
+        return Fleet(**{**rows[0], "created_at": rows[0]["created_at"].to_native()})
+
+    def forget_fleet(self, fleet_id: str) -> None:
+        self._write(
+            "MATCH (n:Fleet {id: $id}) OPTIONAL MATCH (n)-[:HAS_CAR]->(c:FleetCar) "
+            "DETACH DELETE n, c",
+            id=fleet_id,
+        )
+
+    def add_fleet_car(self, car: FleetCar) -> None:
+        self._write(
+            """MATCH (n:Fleet {id: $fleet_id}) MATCH (v:Variant {id: $variant_id})
+            MATCH (p:Passport {id: $passport_id})
+            CREATE (n)-[:HAS_CAR]->(c:FleetCar {id: $id, key: $key, label: $label})
+            CREATE (c)-[:FOR]->(v) CREATE (c)-[:HAS_PASSPORT]->(p)""",
+            **car.model_dump(),
+        )
+        self.save_fleet_car(car)
+
+    def save_fleet_car(self, car: FleetCar) -> None:
+        self._write(
+            """MATCH (c:FleetCar {id: $id})
+            SET c.symptoms = $symptoms, c.dtcs = $dtcs, c.other_codes = $other_codes,
+                c.checks_json = $checks, c.since = $since, c.seen_at = $seen_at,
+                c.booking_id = $booking_id""",
+            **{**car.model_dump(), "checks": json.dumps(car.checks)},
+        )
+
+    def _fleet_cars(self, match: str, **params) -> list[FleetCar]:
+        rows = self._read(
+            match
+            + """
+            MATCH (c)-[:FOR]->(v:Variant) MATCH (c)-[:HAS_PASSPORT]->(p:Passport)
+            RETURN c.id AS id, c.key AS key, n.id AS fleet_id, c.label AS label,
+                   v.id AS variant_id, p.id AS passport_id, c.symptoms AS symptoms,
+                   c.dtcs AS dtcs, c.other_codes AS other_codes, c.checks_json AS checks,
+                   c.since AS since, c.seen_at AS seen_at, c.booking_id AS booking_id
+            ORDER BY label, id""",
+            **params,
+        )
+        return [
+            FleetCar(
+                **{
+                    **r,
+                    "checks": json.loads(r["checks"]),
+                    "since": r["since"] and r["since"].to_native(),
+                    "seen_at": r["seen_at"] and r["seen_at"].to_native(),
+                }
+            )
+            for r in rows
+        ]
+
+    def fleet_car(self, *, key: str) -> FleetCar | None:
+        found = self._fleet_cars("MATCH (n:Fleet)-[:HAS_CAR]->(c:FleetCar {key: $key})", key=key)
+        return found[0] if found else None
+
+    def fleet_cars(self, fleet_id: str) -> list[FleetCar]:
+        return self._fleet_cars("MATCH (n:Fleet {id: $id})-[:HAS_CAR]->(c:FleetCar)", id=fleet_id)
+
+    def remove_fleet_car(self, car_id: str) -> None:
+        self._write("MATCH (c:FleetCar {id: $id}) DETACH DELETE c", id=car_id)

@@ -8,6 +8,8 @@ from ustaad.models import (
     BookingStatus,
     Case,
     Evidence,
+    Fleet,
+    FleetCar,
     Knowledge,
     Mechanic,
     Notice,
@@ -73,5 +75,27 @@ class Store(Protocol):
     def forget_mechanic(self, mechanic_id: str) -> None:
         """Delete the person. The jobs stay, without a name."""
         ...
+
+    def add_fleet(self, fleet: Fleet) -> None: ...
+
+    def fleet(self, fleet_id: str) -> Fleet | None: ...
+
+    def forget_fleet(self, fleet_id: str) -> None:
+        """Delete the fleet and its cars. The service passports stay with the cars."""
+        ...
+
+    def add_fleet_car(self, car: FleetCar) -> None: ...
+
+    def fleet_car(self, *, key: str) -> FleetCar | None: ...
+
+    def fleet_cars(self, fleet_id: str) -> list[FleetCar]:
+        """By label."""
+        ...
+
+    def save_fleet_car(self, car: FleetCar) -> None:
+        """Save the problems, the time and the booking of a car."""
+        ...
+
+    def remove_fleet_car(self, car_id: str) -> None: ...
 
     def close(self) -> None: ...

@@ -10,6 +10,8 @@ from ustaad.models import (
     BookingStatus,
     Case,
     Evidence,
+    Fleet,
+    FleetCar,
     Knowledge,
     Mechanic,
     Notice,
@@ -47,6 +49,8 @@ class MemoryStore:
         self._bookings: dict[str, Booking] = {}
         self._notices: dict[str, Notice] = {}
         self._mechanics: dict[str, Mechanic] = {}
+        self._fleets: dict[str, Fleet] = {}
+        self._fleet_cars: dict[str, FleetCar] = {}
         self._evidence: Evidence | None = None
         self._lock = Lock()
 
@@ -144,6 +148,39 @@ class MemoryStore:
             for c in list(self._cases.values()):
                 if c.mechanic_id == mechanic_id:
                     self._cases[c.id] = c.model_copy(update={"mechanic_id": None})
+
+    def add_fleet(self, fleet: Fleet) -> None:
+        self._fleets[fleet.id] = fleet
+
+    def fleet(self, fleet_id: str) -> Fleet | None:
+        return self._fleets.get(fleet_id)
+
+    def forget_fleet(self, fleet_id: str) -> None:
+        with self._lock:
+            self._fleets.pop(fleet_id, None)
+            for c in list(self._fleet_cars.values()):
+                if c.fleet_id == fleet_id:
+                    del self._fleet_cars[c.id]
+
+    def add_fleet_car(self, car: FleetCar) -> None:
+        with self._lock:
+            self._fleet_cars[car.id] = car
+
+    def fleet_car(self, *, key: str) -> FleetCar | None:
+        return next((c for c in list(self._fleet_cars.values()) if c.key == key), None)
+
+    def fleet_cars(self, fleet_id: str) -> list[FleetCar]:
+        found = [c for c in list(self._fleet_cars.values()) if c.fleet_id == fleet_id]
+        return sorted(found, key=lambda c: (c.label, c.id))
+
+    def save_fleet_car(self, car: FleetCar) -> None:
+        with self._lock:
+            if car.id in self._fleet_cars:
+                self._fleet_cars[car.id] = car
+
+    def remove_fleet_car(self, car_id: str) -> None:
+        with self._lock:
+            self._fleet_cars.pop(car_id, None)
 
     def close(self) -> None:
         pass

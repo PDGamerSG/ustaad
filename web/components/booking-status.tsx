@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 
 const CHECK_EVERY_MS = 10_000;
 
-const line: Record<BookingStatus, Key> = {
+export const bookingLine: Record<BookingStatus, Key> = {
   waiting: "bookWaiting",
   part_ready: "bookReady",
   part_ordered: "bookOrdered",
@@ -73,7 +73,7 @@ export function BookingStatusPage({ id }: { id: string }) {
               : "bg-marigold",
           )}
         >
-          {t(line[data.status])}
+          {t(bookingLine[data.status])}
         </p>
       </div>
       <p className="mt-5 text-muted-foreground">{t("bookPrivacy")}</p>

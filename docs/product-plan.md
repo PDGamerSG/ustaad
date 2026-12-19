@@ -72,6 +72,13 @@ Repair steps come only from the graph. The language model translates, phrases qu
 - If the noise is not clear, the app says so
 - The sound is not stored and not sent
 
+### Fleet board
+
+- Each car of a fleet reports its own problems from the in-car screen. The board shows first which car must stop
+- One tap sends the car to a workshop, with the symptoms, the codes and the checks that the car has measured. The workshop can have the part ready
+- A problem stays on the board until a workshop confirms the repair, or the fleet marks it as repaired. A car that has not reported for three days does not count as healthy
+- The fleet does not get speed, place, driving style or the name of a driver. The driver sees on the screen who gets the data and can stop it
+
 ### Skill record and practice
 
 - Each confirmed repair can count for the mechanic who did it. The record shows repairs by system and which faults are still new

@@ -164,6 +164,36 @@ class Booking(BaseModel):
     created_at: datetime
 
 
+class Fleet(BaseModel):
+    """Cars that one person looks after. Its id is a secret link to the board."""
+
+    id: str
+    name: str
+    example: bool = False
+    created_at: datetime
+
+
+class FleetCar(BaseModel):
+    """One car of a fleet, with the problems that are not repaired yet."""
+
+    id: str
+    key: str
+    """The secret that lets the car report. It does not open the board."""
+    fleet_id: str
+    label: str
+    variant_id: str
+    passport_id: str
+    symptoms: list[str] = Field(default_factory=list)
+    dtcs: list[str] = Field(default_factory=list)
+    other_codes: list[str] = Field(default_factory=list)
+    """Fault codes that the graph does not know."""
+    checks: dict[str, Literal["yes", "no"]] = Field(default_factory=dict)
+    since: datetime | None = None
+    """When the first problem that is still open was seen."""
+    seen_at: datetime | None = None
+    booking_id: str | None = None
+
+
 class Notice(BaseModel):
     """A line from the manufacturer to every mechanic who meets this fault on this car."""
 

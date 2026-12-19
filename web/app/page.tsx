@@ -30,6 +30,11 @@ const doors = [
     text: "Find out if it is safe to drive, what may be wrong and what it should cost.",
   },
   {
+    href: "/fleet",
+    title: "I run a fleet",
+    text: "See the state of every car on one board, without tracking the people who drive.",
+  },
+  {
     href: "/console",
     title: "I look after the brand",
     text: "See which faults are rising, where, and which parts each region will need.",
@@ -68,14 +73,14 @@ export default function Home() {
       </section>
 
       <section className="bg-dado text-white">
-        <ul className="mx-auto grid max-w-6xl divide-y divide-white/20 px-5 sm:px-6 md:grid-cols-2 md:divide-y-0 lg:grid-cols-4 lg:divide-x">
+        <ul className="mx-auto grid max-w-6xl divide-y divide-white/20 px-5 sm:px-6 md:grid-cols-2 md:divide-y-0 lg:grid-cols-5 lg:divide-x">
           {doors.map((d) => (
-            <li key={d.href} className="md:px-5 lg:first:pl-0 lg:last:pr-0">
+            <li key={d.href} className="md:px-4 lg:first:pl-0 lg:last:pr-0">
               <Link
                 href={d.href}
                 className="group flex h-full flex-col gap-2 rounded-md py-7 outline-none focus-visible:outline-2 focus-visible:outline-marigold md:py-10"
               >
-                <span className="flex items-center justify-between gap-4 text-2xl font-bold">
+                <span className="flex items-center justify-between gap-3 text-2xl font-bold lg:text-xl">
                   {d.title}
                   <ArrowRight
                     className="size-6 shrink-0 text-marigold transition-transform duration-200 group-hover:translate-x-1"

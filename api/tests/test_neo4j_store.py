@@ -7,7 +7,7 @@ import pytest
 
 from ustaad.demo_cases import generate
 from ustaad.knowledge import load_seed
-from ustaad.models import Booking, Case, Mechanic, Notice, Passport
+from ustaad.models import Booking, Case, Fleet, FleetCar, Mechanic, Notice, Passport
 from ustaad.store.memory import MemoryStore
 from ustaad.store.neo4j import Neo4jStore
 
@@ -170,3 +170,44 @@ def test_mechanics_match_the_memory_store(graph):
         store.forget_mechanic("person-0")
         assert store.mechanic(link="link-0") is None
         assert store.case("mechanic-job").mechanic_id is None
+
+
+def test_fleets_match_the_memory_store(graph):
+    now = datetime.now(UTC)
+    memory = MemoryStore()
+    fleet = Fleet(id="fleet", name="City Cabs", created_at=now)
+    for store in (graph, memory):
+        store.add_fleet(fleet)
+        for i in (2, 1):
+            passport = Passport(id=f"fleet-pass-{i}", variant_id="kwid-10", created_at=now)
+            store.add_passport(passport)
+            car = FleetCar(
+                id=f"car-{i}",
+                key=f"key-{i}",
+                fleet_id="fleet",
+                label=f"Cab {i}",
+                variant_id="kwid-10",
+                passport_id=passport.id,
+            )
+            store.add_fleet_car(car)
+        store.save_fleet_car(
+            car.model_copy(
+                update={
+                    "symptoms": ["overheating"],
+                    "checks": {"charging_low": "yes"},
+                    "since": now,
+                    "seen_at": now,
+                    "booking_id": "b",
+                }
+            )
+        )
+    assert graph.fleet("fleet") == memory.fleet("fleet") == fleet
+    assert graph.fleet_cars("fleet") == memory.fleet_cars("fleet")
+    assert graph.fleet_car(key="key-1") == memory.fleet_car(key="key-1")
+    assert graph.fleet_car(key="key-1").checks == {"charging_low": "yes"}
+    for store in (graph, memory):
+        store.remove_fleet_car("car-2")
+        assert [c.id for c in store.fleet_cars("fleet")] == ["car-1"]
+        store.forget_fleet("fleet")
+        assert store.fleet("fleet") is None and store.fleet_car(key="key-1") is None
+        assert store.passport("fleet-pass-1") is not None
