@@ -20,7 +20,6 @@ from ustaad.models import (
     Booking,
     BookingStatus,
     Case,
-    Evidence,
     Fault,
     Knowledge,
     Outcome,
@@ -31,6 +30,7 @@ from ustaad.passport import OdometerDrop, parts_of, review
 from ustaad.signals import Sample, evaluate, load_book, validate_book
 from ustaad.store.base import Store
 from ustaad.store.factory import open_store
+from ustaad.urgency import LIKELY_CAUSE, judge
 from ustaad.voice import Voice, VoiceError
 
 MAX_AUDIO_BYTES = 10 * 1024 * 1024
@@ -40,8 +40,6 @@ MAX_OPEN_BOOKINGS = 50
 # No letters or digits that look or sound alike on the phone.
 CODE_LETTERS = "ACDEFHJKLMNPRTUVWXY34679"
 LABOUR_PER_HOUR = 700  # illustrative, in rupees
-TRIAGE_MIN_PROBABILITY = 0.12
-SEVERITY_ORDER: list[Severity] = ["plan", "soon", "stop"]
 
 
 @asynccontextmanager
@@ -572,18 +570,6 @@ def repair_cost(k: Knowledge, fault: Fault) -> tuple[int, int]:
     return round(low, -2), round(high, -2)
 
 
-def likely_faults(k: Knowledge, evidence: Evidence, obs: Observations) -> list[Fault]:
-    """The faults worth telling the owner about, most likely first."""
-    d = Engine(k, evidence).diagnose(obs)
-    likely = [c for c in d.candidates if c.probability >= TRIAGE_MIN_PROBABILITY][:3]
-    return [k.faults[c.fault_id] for c in likely or d.candidates[:1]]
-
-
-def worst(faults: list[Fault]) -> Severity:
-    """The worst likely cause decides. A wrong "safe to drive" is the costly mistake."""
-    return max((f.severity for f in faults), key=SEVERITY_ORDER.index, default="soon")
-
-
 @app.post("/triage")
 def triage(body: TriageIn, store: StoreDep, language: LanguageDep) -> TriageOut:
     k = store.knowledge()
@@ -597,9 +583,8 @@ def triage(body: TriageIn, store: StoreDep, language: LanguageDep) -> TriageOut:
     if not symptoms and not dtcs:
         return TriageOut(understood=False, symptoms=[], dtcs=[])
 
-    faults = likely_faults(
-        k,
-        store.evidence(),
+    urgency, faults = judge(
+        Engine(k, store.evidence()),
         Observations(variant_id=body.variant_id, symptoms=symptoms, dtcs=dtcs),
     )
     texts = language.localise([f.name for f in faults] + [f.owner for f in faults], body.lang)
@@ -608,7 +593,7 @@ def triage(body: TriageIn, store: StoreDep, language: LanguageDep) -> TriageOut:
         understood=True,
         symptoms=symptoms,
         dtcs=dtcs,
-        urgency=worst(faults),
+        urgency=urgency,
         high_voltage=any(f.hv for f in faults),
         causes=[
             CauseOut(fault_id=f.id, name=texts[i], explanation=texts[len(faults) + i])
@@ -679,12 +664,10 @@ def assess(body: AssessIn, store: StoreDep, language: LanguageDep) -> AssessOut:
     if not (car.problems or codes or body.symptoms):
         return result
 
-    faults = likely_faults(
-        k,
-        store.evidence(),
+    severity, faults = judge(
+        Engine(k, store.evidence()),
         Observations(variant_id=body.variant_id, symptoms=symptoms, dtcs=dtcs, answers=car.answers),
     )
-    severity = worst(faults)
     seen = [r.text for r in car.problems] + [k.symptoms[s].name for s in body.symptoms]
     seen += [f"{c} {k.dtcs[c].name}" for c in dtcs] + unknown
     title = seen[0] if car.problems or body.symptoms else book.code_stored
@@ -818,12 +801,13 @@ def incoming(
     k, evidence = store.knowledge(), store.evidence()
     out = []
     for b in store.open_bookings(workshop, _since()):
-        answers = [Answer(check_id=c, result=r) for c, r in b.checks.items()]
+        answers = [Answer(check_id=c, result=r, by_car=True) for c, r in b.checks.items()]
         obs = Observations(
             variant_id=b.variant_id, symptoms=b.symptoms, dtcs=b.dtcs, answers=answers
         )
         d = Engine(k, evidence).diagnose(obs)
-        likely = [c for c in d.candidates if c.probability >= TRIAGE_MIN_PROBABILITY][:2]
+        likely = [c for c in d.candidates if c.probability >= LIKELY_CAUSE][:2]
+        likely = likely or d.candidates[:1]
         faults = [k.faults[c.fault_id] for c in likely]
         names = language.localise([f.name for f in faults], lang)
         out.append(

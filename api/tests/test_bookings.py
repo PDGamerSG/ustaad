@@ -31,7 +31,7 @@ def test_measurements_of_the_car_come_along(client):  # noqa: F811
     }
     assert client.post("/bookings", json=body).status_code == 201
     [car] = client.get("/workshop/bookings", headers=sign_in(client, "ws-tn-1")).json()
-    assert car["answers"] == body["answers"]
+    assert car["answers"] == [{"check_id": "charging_low", "result": "yes", "by_car": True}]
     assert car["expected"][0]["name"] == "Alternator not charging"
 
 

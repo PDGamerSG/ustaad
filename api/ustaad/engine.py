@@ -26,6 +26,8 @@ LINK_STRENGTH = 20
 SYMPTOM_LEAK = 0.02
 DTC_LEAK = 0.01
 CHECK_LEAK = 0.08
+# A sensor that was read for many seconds is wrong less often than a look or a guess.
+CAR_CHECK_LEAK = 0.01
 
 # The unknown fault explains everything a little and nothing well.
 UNKNOWN_PRIOR = 0.03
@@ -46,6 +48,8 @@ MAX_CHECKS = 8
 class Answer(BaseModel):
     check_id: str
     result: Literal["yes", "no", "skip"]
+    by_car: bool = False
+    """Measured by the car itself."""
 
 
 class Observations(BaseModel):
@@ -115,10 +119,11 @@ class Engine:
         seen = counts.get(fault.id, {}).get(key, 0)
         return (LINK_STRENGTH * seed + seen) / (LINK_STRENGTH + self.e.fault.get(fault.id, 0))
 
-    def _p_yes(self, fault_id: str, check_id: str) -> float:
+    def _p_yes(self, fault_id: str, check_id: str, by_car: bool = False) -> float:
         if fault_id == UNKNOWN:
             return UNKNOWN_CHECK
-        return self.k.faults[fault_id].checks.get(check_id, CHECK_LEAK)
+        leak = CAR_CHECK_LEAK if by_car else CHECK_LEAK
+        return self.k.faults[fault_id].checks.get(check_id, leak)
 
     def posterior(self, obs: Observations) -> dict[str, float]:
         faults = self.k.faults_for(obs.variant_id)
@@ -135,7 +140,7 @@ class Engine:
             if a.result == "skip":
                 continue
             for fault_id in scores:
-                p = self._p_yes(fault_id, a.check_id)
+                p = self._p_yes(fault_id, a.check_id, a.by_car)
                 scores[fault_id] *= p if a.result == "yes" else 1 - p
         return _normalise(scores)
 

@@ -128,7 +128,7 @@ def test_the_car_saves_the_mechanic_a_check(client):  # noqa: F811
             state["answers"].append({"check_id": check, "result": "yes" if yes else "no"})
 
     seen = post(client, variant_id="kwid-10", samples=drive(values={BATTERY: 12.0}))
-    assert seen["answers"] == [{"check_id": "charging_low", "result": "yes"}]
+    assert seen["answers"] == [{"check_id": "charging_low", "result": "yes", "by_car": True}]
     assert questions(seen["answers"]) < questions([])
 
 
@@ -152,7 +152,7 @@ def test_a_problem_from_the_trip_is_still_there_at_the_stop(client):  # noqa: F8
     assert post(client, variant_id="kiger-10t", samples=stopped)["alert"] is None
     parked = post(client, variant_id="kiger-10t", samples=stopped, trip=[*moving["trip"], "bogus"])
     assert parked["alert"] and parked["causes"]
-    assert parked["answers"] == [{"check_id": "charging_low", "result": "no"}]
+    assert parked["answers"] == [{"check_id": "charging_low", "result": "no", "by_car": True}]
     assert "bogus" not in parked["trip"]
 
 
@@ -166,3 +166,24 @@ def test_a_driver_without_charging_is_not_told_to_switch_off(client):  # noqa: F
     alert = post(client, variant_id="kwid-10", samples=both)["alert"]
     assert (alert["severity"], alert["title"]) == ("stop", "The engine is too hot")
     assert "switch off" in alert["action"]
+
+
+def test_a_measurement_alone_points_to_the_right_part(client):  # noqa: F811
+    """No fault code yet, and a history with many weak batteries and one alternator."""
+    from ustaad.engine import Answer, Engine, Observations
+    from ustaad.models import Evidence
+
+    counts = {f.id: 11 for f in K.faults_for("kwid-10")}
+    counts |= {"battery_weak": 22, "alternator_failed": 1}
+    learned = Evidence(variant_fault={"kwid-10": counts}, fault=counts)
+
+    def first(by_car):
+        seen = Answer(check_id="charging_low", result="yes", by_car=by_car)
+        d = Engine(K, learned).diagnose(Observations(variant_id="kwid-10", answers=[seen]))
+        return d.candidates[0]
+
+    assert first(by_car=True).fault_id == "alternator_failed"
+    assert first(by_car=True).probability > first(by_car=False).probability
+    parked = drive(values={BATTERY: 12.0, SPEED: 0})
+    flat = post(client, variant_id="kwid-10", samples=parked)
+    assert flat["causes"][0]["fault_id"] == "alternator_failed"
