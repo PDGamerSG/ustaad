@@ -34,6 +34,7 @@ cd web && pnpm install && pnpm dev
 | `/owner` | the car owner |
 | `/passport/…` | the service record of one car, for the owner and the next buyer |
 | `/booking/…` | the owner, to see if the part is ready |
+| `/fleet` | a person who looks after several cars. The example board works without a car |
 | `/practice` | a mechanic who wants to train on virtual cars |
 | `/skills/…` | the skill record of one mechanic, for that person only |
 | `/console` | the manufacturer |
@@ -89,6 +90,7 @@ On 6000 simulated cars: 89% right fault, 2% wrong, 9% sent to the hotline. A mec
 - The noise check was tested with computer-made sounds only, not with recordings of real cars. Expect to tune its limits in a workshop.
 - The limits for car signals are general engineering values. The bridge was tested with an OBD-II emulator and a KUKSA broker, not in a real car.
 - The app stores the first names of mechanics who agree to a skill record. Tell them what is stored, and follow the data protection law of India before real use.
+- Anyone with the address of a fleet board can see and change it. A real service needs accounts for fleets, and a limit on how many boards one person can make.
 - Workshops book no real parts. "Part is ready" is a button that a person presses, and there is no link to a stock system yet.
 - Job history in the console is synthetic. One cluster is planted to show how the radar works.
 - Prices are illustrative.
@@ -103,6 +105,7 @@ api/ustaad/store       Neo4j and in-memory stores
 api/ustaad/engine.py   diagnosis
 api/ustaad/signals.py  car signals to evidence
 api/ustaad/passport.py service record of one car
+api/ustaad/fleet.py    state of the cars of a fleet
 api/ustaad/skills.py   skill record of one mechanic
 api/ustaad/auth.py     workshop sign-in
 api/ustaad/insights.py emerging-fault radar
