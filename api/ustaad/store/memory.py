@@ -5,7 +5,7 @@ from datetime import datetime
 from threading import Lock
 
 from ustaad.knowledge import load_seed
-from ustaad.models import Case, Evidence, Knowledge
+from ustaad.models import Case, Evidence, Knowledge, Passport
 
 
 def count_evidence(cases: list[Case]) -> Evidence:
@@ -34,6 +34,7 @@ class MemoryStore:
     def __init__(self, cases: list[Case] | None = None) -> None:
         self._knowledge = load_seed()
         self._cases = {c.id: c for c in cases or []}
+        self._passports: dict[str, Passport] = {}
         self._evidence: Evidence | None = None
         self._lock = Lock()
 
@@ -55,6 +56,17 @@ class MemoryStore:
     def cases_since(self, since: datetime) -> list[Case]:
         with self._lock:
             return [c for c in self._cases.values() if c.closed_at >= since]
+
+    def add_passport(self, passport: Passport) -> None:
+        self._passports[passport.id] = passport
+
+    def passport(self, passport_id: str) -> Passport | None:
+        return self._passports.get(passport_id)
+
+    def passport_cases(self, passport_id: str) -> list[Case]:
+        with self._lock:
+            cases = [c for c in self._cases.values() if c.passport_id == passport_id]
+        return sorted(cases, key=lambda c: c.closed_at)
 
     def close(self) -> None:
         pass

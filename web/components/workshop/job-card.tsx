@@ -1,7 +1,7 @@
 "use client";
 
 import NumberFlow from "@number-flow/react";
-import { RotateCcw, Undo2 } from "lucide-react";
+import { BookCheck, RotateCcw, Undo2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { useText } from "@/hooks/use-text";
@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 
 export function JobCard({ catalog, diagnosis }: { catalog: Catalog; diagnosis?: Diagnosis }) {
   const t = useText();
-  const { variantId, symptoms, dtcs, answers, stage, set, newJob } = useApp();
+  const { variantId, symptoms, dtcs, answers, stage, passportId, set, newJob } = useApp();
   const names = new Map(catalog.symptoms.map((s) => [s.id, s.name]));
   const asks = new Map(catalog.checks.map((c) => [c.id, c.ask]));
   const reported = [...symptoms.map((s) => names.get(s) ?? s), ...dtcs];
@@ -25,8 +25,14 @@ export function JobCard({ catalog, diagnosis }: { catalog: Catalog; diagnosis?: 
           <p className="text-muted-foreground">
             {catalog.variants.find((v) => v.id === variantId)?.name}
           </p>
+          {passportId && stage !== "closed" && (
+            <p className="mt-1 flex items-center gap-1.5 font-semibold text-dado">
+              <BookCheck className="size-4" aria-hidden />
+              {t("passportOpen")}
+            </p>
+          )}
         </div>
-        {reported.length > 0 && (
+        {(reported.length > 0 || passportId) && (
           <Button variant="outline" className="h-10 text-base" onClick={newJob}>
             <RotateCcw aria-hidden />
             {t("startOver")}

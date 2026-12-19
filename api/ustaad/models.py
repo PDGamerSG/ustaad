@@ -120,6 +120,16 @@ class Case(BaseModel):
     minutes: int = Field(ge=0, le=10_000)
     closed_at: datetime
     source: Literal["demo", "live"] = "live"
+    passport_id: str | None = None
+    odometer_km: int | None = Field(default=None, ge=0, le=2_000_000)
+
+
+class Passport(BaseModel):
+    """The service record of one car. Its id is a secret link. It names no owner."""
+
+    id: str
+    variant_id: str
+    created_at: datetime
 
 
 class Evidence(BaseModel):

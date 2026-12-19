@@ -11,6 +11,7 @@ import {
   Anek_Tamil,
   Anek_Telugu,
 } from "next/font/google";
+import { Suspense } from "react";
 
 import { SiteHeader } from "@/components/site-header";
 import { Toaster } from "@/components/ui/sonner";
@@ -103,7 +104,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${fonts.map((f) => f.variable).join(" ")} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
-        <SiteHeader />
+        <Suspense fallback={<div className="h-14 bg-dado-deep" />}>
+          <SiteHeader />
+        </Suspense>
         {children}
         <Toaster position="top-center" />
       </body>

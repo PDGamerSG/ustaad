@@ -18,15 +18,21 @@ export function useCloseJob() {
   async function save(outcome: Outcome, faultId: string | null) {
     const s = useApp.getState();
     const minutes = s.startedAt ? Math.round((Date.now() - s.startedAt) / 60_000) : 0;
-    const saved = await post<{ fixed_before: number }>("/cases", {
+    const saved = await post<{ fixed_before: number; passport_id: string }>("/cases", {
       variant_id: s.variantId,
       symptoms: s.symptoms,
       dtcs: s.dtcs,
       fault_id: faultId,
       outcome,
       minutes: Math.min(minutes, MAX_MINUTES),
+      odometer_km: s.odometer ? Number(s.odometer) : null,
+      passport_id: s.passportId,
     });
-    s.set({ stage: "closed", fixedBefore: outcome === "fixed" ? saved.fixed_before : null });
+    s.set({
+      stage: "closed",
+      fixedBefore: outcome === "fixed" ? saved.fixed_before : null,
+      passportId: saved.passport_id,
+    });
   }
 
   async function close(outcome: Outcome, faultId: string | null) {

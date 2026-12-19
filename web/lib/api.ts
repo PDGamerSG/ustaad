@@ -93,6 +93,29 @@ export type Assessment = {
   trip: string[];
 };
 
+export type Passport = {
+  id: string;
+  variant_id: string;
+  car: string;
+  created_at: string;
+  status: "empty" | "clear" | "check";
+  confirmed_repairs: number;
+  open_faults: string[];
+  unexplained: number;
+  odometer_drops: { case_id: string; before_km: number; after_km: number }[];
+  jobs: {
+    id: string;
+    date: string;
+    workshop: string;
+    region: string;
+    outcome: Outcome;
+    fault: string | null;
+    component: string | null;
+    parts: string[];
+    odometer_km: number | null;
+  }[];
+};
+
 export type Insights = {
   generated_at: string;
   jobs: number;

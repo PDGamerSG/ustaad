@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Protocol
 
-from ustaad.models import Case, Evidence, Knowledge
+from ustaad.models import Case, Evidence, Knowledge, Passport
 
 
 class Store(Protocol):
@@ -16,5 +16,13 @@ class Store(Protocol):
     def add_cases(self, cases: list[Case]) -> None: ...
 
     def cases_since(self, since: datetime) -> list[Case]: ...
+
+    def add_passport(self, passport: Passport) -> None: ...
+
+    def passport(self, passport_id: str) -> Passport | None: ...
+
+    def passport_cases(self, passport_id: str) -> list[Case]:
+        """Oldest first."""
+        ...
 
     def close(self) -> None: ...
