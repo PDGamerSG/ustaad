@@ -5,13 +5,13 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from secrets import choice, token_urlsafe
 from typing import Annotated, Literal
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import AfterValidator, BaseModel, Field
+from pydantic import AfterValidator, AwareDatetime, BaseModel, Field
 
-from ustaad import insights
+from ustaad import insights, offline
 from ustaad.auth import TOKEN_SECONDS, Auth, TooManyAttempts
 from ustaad.config import get_settings
 from ustaad.engine import Answer, Diagnosis, Engine, Observations
@@ -35,6 +35,7 @@ from ustaad.voice import Voice, VoiceError
 
 MAX_AUDIO_BYTES = 10 * 1024 * 1024
 BOOKING_DAYS = 7
+MAX_OFFLINE_DAYS = 30
 MAX_OPEN_BOOKINGS = 50
 # No letters or digits that look or sound alike on the phone.
 CODE_LETTERS = "ACDEFHJKLMNPRTUVWXY34679"
@@ -173,6 +174,16 @@ def catalog(store: StoreDep, language: LanguageDep, lang: Lang = "en") -> dict:
         "dtcs": [d.model_dump() for d in k.dtcs.values()],
         "workshops": [w.model_dump() for w in k.workshops.values()],
         "regions": [r.model_dump() for r in k.regions.values()],
+    }
+
+
+@app.get("/offline")
+def offline_bundle(store: StoreDep, language: LanguageDep, lang: Lang = "en") -> dict:
+    """The graph, what was learned and all text, for phones that lose the network."""
+    return {
+        "made_at": datetime.now(UTC),
+        "catalog": catalog(store, language, lang),
+        **offline.bundle(store.knowledge(), store.evidence(), language, lang),
     }
 
 
@@ -381,6 +392,10 @@ def me(workshop: WorkshopDep) -> dict:
 
 
 class CaseIn(BaseModel):
+    id: UUID = Field(default_factory=uuid4)
+    """Made by the phone, so that a job sent twice after a bad connection counts once."""
+    closed_at: AwareDatetime | None = None
+    """Set for jobs that were closed without a network."""
     variant_id: str
     symptoms: list[str] = Field(default_factory=list, max_length=40)
     dtcs: list[str] = Field(default_factory=list, max_length=40)
@@ -410,7 +425,23 @@ def close_case(body: CaseIn, store: StoreDep, workshop: WorkshopDep) -> CaseOut:
     elif body.outcome != "handover":
         raise HTTPException(422, "fault_id is needed unless the job goes to the hotline")
 
+    def saved(case: Case) -> CaseOut:
+        by_fault = store.evidence().variant_fault.get(case.variant_id, {})
+        return CaseOut(
+            id=case.id,
+            passport_id=case.passport_id or "",
+            fixed_before=by_fault.get(case.fault_id or "", 0),
+        )
+
+    if (known := store.case(str(body.id))) is not None:
+        if known.workshop_id != workshop:
+            raise HTTPException(409, "another workshop has already used this job id")
+        return saved(known)
+
     now = datetime.now(UTC)
+    closed_at = min(body.closed_at or now, now)
+    if now - closed_at > timedelta(days=MAX_OFFLINE_DAYS):
+        raise HTTPException(422, "this job is too old to be added")
     if body.passport_id:
         passport = store.passport(body.passport_id)
         if passport is None:
@@ -421,16 +452,15 @@ def close_case(body: CaseIn, store: StoreDep, workshop: WorkshopDep) -> CaseOut:
         passport = Passport(id=token_urlsafe(16), variant_id=body.variant_id, created_at=now)
         store.add_passport(passport)
     case = Case(
-        id=str(uuid4()),
+        id=str(body.id),
         workshop_id=workshop,
-        closed_at=now,
+        closed_at=closed_at,
         source="live",
-        **body.model_dump(exclude={"passport_id"}),
+        **body.model_dump(exclude={"id", "closed_at", "passport_id"}),
         passport_id=passport.id,
     )
     store.add_cases([case])
-    count = store.evidence().variant_fault.get(body.variant_id, {}).get(body.fault_id or "", 0)
-    return CaseOut(id=case.id, passport_id=passport.id, fixed_before=count)
+    return saved(case)
 
 
 # --- service passport --------------------------------------------------------

@@ -18,8 +18,8 @@ def count_evidence(cases: list[Case]) -> Evidence:
             continue
         variant_fault[c.variant_id][c.fault_id] += 1
         fault[c.fault_id] += 1
-        fault_symptom[c.fault_id].update(set(c.symptoms))
-        fault_dtc[c.fault_id].update(set(c.dtcs))
+        fault_symptom[c.fault_id].update(dict.fromkeys(c.symptoms, 1))
+        fault_dtc[c.fault_id].update(dict.fromkeys(c.dtcs, 1))
     return Evidence(
         variant_fault=variant_fault,
         fault=fault,
@@ -53,6 +53,9 @@ class MemoryStore:
             for c in cases:
                 self._cases.setdefault(c.id, c)
             self._evidence = None
+
+    def case(self, case_id: str) -> Case | None:
+        return self._cases.get(case_id)
 
     def cases_since(self, since: datetime) -> list[Case]:
         with self._lock:
