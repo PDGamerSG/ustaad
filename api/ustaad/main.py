@@ -11,7 +11,7 @@ from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import AfterValidator, AwareDatetime, BaseModel, Field
 
-from ustaad import insights, notices, offline
+from ustaad import insights, notices, offline, skills
 from ustaad.auth import BRAND, TOKEN_SECONDS, Auth, TooManyAttempts
 from ustaad.config import get_settings
 from ustaad.engine import Answer, Diagnosis, Engine, Observations
@@ -22,6 +22,7 @@ from ustaad.models import (
     Case,
     Fault,
     Knowledge,
+    Mechanic,
     Notice,
     Outcome,
     Passport,
@@ -38,6 +39,7 @@ MAX_AUDIO_BYTES = 10 * 1024 * 1024
 BOOKING_DAYS = 7
 MAX_OFFLINE_DAYS = 30
 MAX_OPEN_BOOKINGS = 50
+MAX_MECHANICS = 100
 # No letters or digits that look or sound alike on the phone.
 CODE_LETTERS = "ACDEFHJKLMNPRTUVWXY34679"
 LABOUR_PER_HOUR = 700  # illustrative, in rupees
@@ -456,6 +458,7 @@ class CaseIn(BaseModel):
     odometer_km: int | None = Field(default=None, ge=0, le=2_000_000)
     passport_id: str | None = Field(default=None, max_length=64)
     """The car's passport. Without one the job starts a new passport."""
+    mechanic_id: str | None = Field(default=None, max_length=64)
 
 
 class CaseOut(BaseModel):
@@ -502,13 +505,16 @@ def close_case(body: CaseIn, store: StoreDep, workshop: WorkshopDep) -> CaseOut:
     else:
         passport = Passport(id=token_urlsafe(16), variant_id=body.variant_id, created_at=now)
         store.add_passport(passport)
+    # A job must not get lost because a person has left or has deleted the record since.
+    people = {m.id for m in store.mechanics(workshop)} if body.mechanic_id else set()
     case = Case(
         id=str(body.id),
         workshop_id=workshop,
         closed_at=closed_at,
         source="live",
-        **body.model_dump(exclude={"id", "closed_at", "passport_id"}),
+        **body.model_dump(exclude={"id", "closed_at", "passport_id", "mechanic_id"}),
         passport_id=passport.id,
+        mechanic_id=body.mechanic_id if body.mechanic_id in people else None,
     )
     store.add_cases([case])
     return saved(case)
@@ -585,6 +591,125 @@ def get_passport(
         odometer_drops=result.odometer_drops,
         jobs=[job(c) for c in reversed(cases)],
     )
+
+
+# --- mechanics and their skill record -----------------------------------------
+
+
+class MechanicIn(BaseModel):
+    """A new person with a name, or a person who already has a record, with its link."""
+
+    name: str = Field(default="", max_length=40)
+    link: str = Field(default="", max_length=64)
+
+
+class MechanicOut(BaseModel):
+    id: str
+    name: str
+
+
+class NewMechanicOut(MechanicOut):
+    link: str | None
+    """Only given once, when the record is made. It belongs to the mechanic."""
+
+
+@app.get("/workshop/mechanics")
+def list_mechanics(workshop: WorkshopDep, store: StoreDep) -> list[MechanicOut]:
+    """Names only. What a person has done is in the record, which the workshop cannot open."""
+    return [MechanicOut(id=m.id, name=m.name) for m in store.mechanics(workshop)]
+
+
+@app.post("/workshop/mechanics", status_code=201)
+def add_mechanic(body: MechanicIn, workshop: WorkshopDep, store: StoreDep) -> NewMechanicOut:
+    if body.link:
+        known = store.mechanic(link=body.link)
+        if known is None:
+            raise HTTPException(404, "this skill record does not exist")
+        store.set_member(known.id, workshop, True)
+        return NewMechanicOut(id=known.id, name=known.name, link=None)
+    name = " ".join(body.name.split())
+    if not name:
+        raise HTTPException(422, "a name is needed")
+    if len(store.mechanics(workshop)) >= MAX_MECHANICS:
+        raise HTTPException(422, "this workshop has too many mechanics")
+    mechanic = Mechanic(
+        id=str(uuid4()),
+        link=token_urlsafe(16),
+        name=name,
+        workshops=[workshop],
+        created_at=datetime.now(UTC),
+    )
+    store.add_mechanic(mechanic)
+    return NewMechanicOut(id=mechanic.id, name=name, link=mechanic.link)
+
+
+@app.post("/workshop/mechanics/{mechanic_id}/remove")
+def remove_mechanic(mechanic_id: str, workshop: WorkshopDep, store: StoreDep) -> dict:
+    """The person leaves this workshop. The record stays with the person."""
+    if mechanic_id not in {m.id for m in store.mechanics(workshop)}:
+        raise HTTPException(404, "this person does not work here")
+    store.set_member(mechanic_id, workshop, False)
+    return {"id": mechanic_id}
+
+
+class FaultName(BaseModel):
+    id: str
+    name: str
+
+
+class SystemOut(BaseModel):
+    system: str
+    fixed: int
+    done: list[FaultName]
+    open: list[FaultName]
+
+
+class SkillsOut(BaseModel):
+    name: str
+    jobs: int
+    fixed: int
+    high_voltage_fixed: int
+    since: datetime | None
+    workshops: list[str]
+    systems: list[SystemOut]
+
+
+def _record(link: str, store: Store) -> Mechanic:
+    mechanic = store.mechanic(link=link)
+    if mechanic is None:
+        raise HTTPException(404, "this skill record does not exist")
+    return mechanic
+
+
+@app.get("/skills/{link}")
+def get_skills(link: str, store: StoreDep, language: LanguageDep, lang: Lang = "en") -> SkillsOut:
+    k, mechanic = store.knowledge(), _record(link, store)
+    r = skills.review(k, store.mechanic_cases(mechanic.id))
+    ids = [f for s in r.systems for f in [*s.done, *s.open]]
+    names = dict(zip(ids, language.localise([k.faults[f].name for f in ids], lang), strict=True))
+
+    def named(faults: list[str]) -> list[FaultName]:
+        return [FaultName(id=f, name=names[f]) for f in faults]
+
+    return SkillsOut(
+        name=mechanic.name,
+        jobs=r.jobs,
+        fixed=r.fixed,
+        high_voltage_fixed=r.high_voltage_fixed,
+        since=r.since,
+        workshops=[k.workshops[w].name for w in r.workshops],
+        systems=[
+            SystemOut(system=s.system, fixed=s.fixed, done=named(s.done), open=named(s.open))
+            for s in r.systems
+        ],
+    )
+
+
+@app.post("/skills/{link}/forget")
+def forget(link: str, store: StoreDep) -> dict:
+    """Delete the person. The jobs stay in the graph, without a name."""
+    store.forget_mechanic(_record(link, store).id)
+    return {"forgotten": True}
 
 
 # --- owner helpline ----------------------------------------------------------
