@@ -1,0 +1,107 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans:
+    var(--font-latin), var(--font-devanagari), var(--font-tamil), var(--font-telugu),
+    var(--font-kannada), var(--font-malayalam), var(--font-bangla), var(--font-gujarati),
+    var(--font-gurmukhi), var(--font-odia), sans-serif;
+  --color-dado: var(--dado);
+  --color-dado-deep: var(--dado-deep);
+  --color-marigold: var(--marigold);
+  --font-heading: var(--font-sans);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  /* A garage wall: pale lime wash above, enamel green below, marigold for action. */
+  --wall: #edf3ef;
+  --dado: #0d5446;
+  --dado-deep: #093f35;
+  --ink: #10211c;
+  --marigold: #f6b40e;
+  --enamel-red: #b92c1b;
+  --line: #c6d5cd;
+
+  --background: var(--wall);
+  --foreground: var(--ink);
+  --card: #ffffff;
+  --card-foreground: var(--ink);
+  --popover: #ffffff;
+  --popover-foreground: var(--ink);
+  --primary: var(--dado);
+  --primary-foreground: #ffffff;
+  --secondary: #dce8e1;
+  --secondary-foreground: var(--ink);
+  --muted: #e2ebe6;
+  --muted-foreground: #4b5f57;
+  --accent: #d3e3da;
+  --accent-foreground: var(--ink);
+  --destructive: var(--enamel-red);
+  --border: var(--line);
+  --input: #9db3a8;
+  --ring: #0d5446;
+  --radius: 0.5rem;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  button:not(:disabled), [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  html {
+    @apply font-sans;
+  }
+}
+@layer utilities {
+  /* Anek is a variable font with a width axis. Wide for headings, like signboards. */
+  .type-wide {
+    font-stretch: 118%;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    line-height: 1.08;
+    text-wrap: balance;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

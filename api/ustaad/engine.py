@@ -38,6 +38,9 @@ CONFIRMING_CHECK = 0.5
 MIN_GAIN_BITS = 0.03
 SETUP_MINUTES = 10
 
+# After this many checks a person should look at the car with the mechanic.
+MAX_CHECKS = 8
+
 
 class Answer(BaseModel):
     check_id: str
@@ -209,6 +212,9 @@ class Engine:
         asked = {a.check_id for a in obs.answers}
         top_p, top = ranked[0]
         confirmed = self._confirmed(top, obs)
+
+        if len(asked) >= MAX_CHECKS and not (top_p >= CONFIDENT and confirmed):
+            return result("handover")
 
         # Words and codes alone never close a diagnosis. One physical check must agree.
         if top_p >= CONFIDENT:

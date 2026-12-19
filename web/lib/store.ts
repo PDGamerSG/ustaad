@@ -1,0 +1,61 @@
+import { create } from "zustand";
+import { persist } from "zustand/middleware";
+
+import type { AnswerResult } from "@/lib/api";
+
+export type JobAnswer = { check_id: string; result: AnswerResult; ask: string; ask_en: string };
+export type Stage = "complaint" | "checks" | "repair" | "closed";
+
+type Job = {
+  stage: Stage;
+  symptoms: string[];
+  dtcs: string[];
+  answers: JobAnswer[];
+  safety: string[];
+  startedAt: number | null;
+  fixedBefore: number | null;
+};
+
+type State = Job & {
+  lang: string;
+  readAloud: boolean;
+  variantId: string;
+  workshopId: string;
+  set: (values: Partial<Omit<State, "set">>) => void;
+  addEvidence: (symptoms: string[], dtcs: string[]) => void;
+  newJob: () => void;
+};
+
+const emptyJob: Job = {
+  stage: "complaint",
+  symptoms: [],
+  dtcs: [],
+  answers: [],
+  safety: [],
+  startedAt: null,
+  fixedBefore: null,
+};
+
+const merge = (a: string[], b: string[]) => [...new Set([...a, ...b])];
+
+/** Saved on the phone, so a closed tab does not lose the job. */
+export const useApp = create<State>()(
+  persist(
+    (set) => ({
+      ...emptyJob,
+      lang: "en",
+      readAloud: false,
+      variantId: "kiger-10t",
+      workshopId: "ws-tn-2",
+      set: (values) => set(values),
+      addEvidence: (symptoms, dtcs) =>
+        set((s) => ({
+          symptoms: merge(s.symptoms, symptoms),
+          dtcs: merge(s.dtcs, dtcs),
+          startedAt: s.startedAt ?? Date.now(),
+        })),
+      newJob: () => set(emptyJob),
+    }),
+    { name: "ustaad", version: 1 },
+  ),
+);

@@ -138,3 +138,33 @@ def test_speech_error_when_all_providers_fail():
         voice.transcribe(b"x", "a.webm", "audio/webm", "hi")
     with pytest.raises(VoiceError):
         voice.speak("hello", "en")
+
+
+def test_stored_translations_are_used_without_a_provider(monkeypatch):
+    monkeypatch.setattr(
+        "ustaad.language.load_translations", lambda lang: {"Open the cap": f"{lang}:cap"}
+    )
+    assert offline().localise(["Open the cap", "New text"], "te") == ["te:cap", "New text"]
+
+
+def test_translate_seed_keeps_corrections(monkeypatch, tmp_path):
+    from ustaad import translate_seed
+
+    class FakeLanguage:
+        can_translate = True
+
+        def __init__(self, settings):
+            pass
+
+        def translate(self, texts, lang):
+            return {t: f"{lang}:{t}" for t in texts}
+
+    step = K.faults["boost_hose_leak"].repair.steps[0]
+    path = tmp_path / "translations" / "hi.json"
+    monkeypatch.setattr(translate_seed, "Language", FakeLanguage)
+    monkeypatch.setattr(translate_seed, "translations_path", lambda lang: path)
+    monkeypatch.setattr(translate_seed, "load_translations", lambda lang: {step: "corrected"})
+    translate_seed.main(["hi"])
+    stored = json.loads(path.read_text(encoding="utf-8"))
+    assert stored[step] == "corrected"
+    assert stored.keys() >= set(translate_seed.collect(K, "hi"))
