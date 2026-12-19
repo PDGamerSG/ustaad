@@ -26,7 +26,7 @@ export function NetworkBar() {
   const signedIn = session?.workshop_id === workshopId;
 
   useEffect(() => {
-    if (process.env.NODE_ENV === "production") void keepApp().catch(() => {});
+    if (process.env.NODE_ENV === "production") void keepApp().catch((e) => console.warn("Not ready for offline use:", e));
   }, []);
 
   useEffect(() => {

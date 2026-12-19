@@ -72,6 +72,12 @@ export function Workshop() {
     { revalidateOnFocus: false, keepPreviousData: true },
   );
 
+  // Each new screen starts at the top. Otherwise a phone stays where the last button was.
+  const checkId = diagnosis?.next_check?.id;
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [stage, checkId]);
+
   if (catalogError && !catalog) {
     return (
       <main className="mx-auto w-full max-w-6xl flex-1 p-6">
