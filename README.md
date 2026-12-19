@@ -1,3 +1,84 @@
 # Ustaad
 
-A voice-first repair copilot that lets any mechanic in India diagnose a car in their own language, and turns every repair into field data for the manufacturer.
+A voice-first repair copilot for car mechanics in India. The mechanic says what is wrong in their own language. Ustaad asks one check at a time, finds the fault, and reads out the repair steps. Every closed job teaches the graph, and the manufacturer sees new faults early.
+
+Built for RENNOVERSITY 2026-27. Student prototype, not a Renault product.
+
+- [Research](docs/research.md): the hackathon, past winners, Renault in India, partners, market
+- [Product plan](docs/product-plan.md): users, architecture, pilot, business model
+
+## Run it
+
+With Docker:
+
+```bash
+docker compose up --build
+```
+
+Open http://localhost:3000. Without Docker, use two terminals:
+
+```bash
+cd api && uv run uvicorn ustaad.main:app --port 8000
+```
+
+```bash
+cd web && pnpm install && pnpm dev
+```
+
+No keys are needed. Without them the app uses an in-memory graph, a built-in symptom matcher (English, Hindi, Tamil) and the browser's own speech.
+
+## Add keys
+
+Copy `.env.example` to `.env` and fill in what you have.
+
+| Key | What it adds |
+| --- | --- |
+| `NEO4J_*` | A graph that keeps its data. The seed loads on the first start |
+| `ANTHROPIC_API_KEY` | Understands free speech in any language; translation |
+| `MUSE_API_KEY` | Second choice if Claude is not available |
+| `SARVAM_API_KEY` | Speech recognition, speech output and translation in Indian languages |
+| `GNANI_API_KEY` | Second choice for speech recognition |
+
+Then store the repair steps in the languages you need. This runs once and the result can be corrected by hand:
+
+```bash
+cd api && uv run python -m ustaad.translate_seed hi ta te
+```
+
+## How it decides
+
+The graph decides and the language model only talks. Claude maps words to symptoms that exist in the graph. A deterministic engine ranks the faults, picks the check with the most information per minute, and needs at least one physical check to agree before it names a fault. If it stays unsure after eight checks, it hands over to a person with the full job card. High voltage steps stay locked on the server until each safety point is confirmed.
+
+Measure the engine on simulated cars:
+
+```bash
+cd api && uv run python -m ustaad.evaluate
+```
+
+On 3000 simulated cars: 89% right fault, 2% wrong, 9% sent to the hotline, 1.9 checks per car. The cars are simulated from the same graph, so this tests the logic and not accuracy on real cars.
+
+## What is real and what is not
+
+- Fault codes follow the public OBD-II standard. Symptoms, checks and repair steps are general automotive knowledge, not Renault service data. They need a review by a qualified technician before anyone uses them on a car.
+- Job history in the console is synthetic. One cluster is planted to show how the radar works.
+- Prices are illustrative.
+- Hindi and Tamil text needs a review by a native speaker.
+- There is no sign-in yet. Anyone who can open the app can close a job and change what the graph learns. Add workshop accounts before a public launch.
+
+## Layout
+
+```
+api/ustaad/knowledge   seed graph (YAML)
+api/ustaad/store       Neo4j and in-memory stores
+api/ustaad/engine.py   diagnosis
+api/ustaad/insights.py emerging-fault radar
+api/ustaad/language.py understanding and translation
+api/ustaad/voice.py    speech
+web/                   Next.js app
+```
+
+Tests:
+
+```bash
+cd api && uv run pytest
+```
