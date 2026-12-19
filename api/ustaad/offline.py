@@ -15,6 +15,10 @@ from ustaad.language import Language, find_dtcs, match_symptoms
 from ustaad.models import Evidence, Knowledge, Notice
 from ustaad.notices import SHOW_FROM, relevant
 
+FORMAT = 2
+"""Raise this, and FORMAT in web/lib/offline/engine.ts, when the shape of the bundle changes.
+Phones then drop the data that they have kept."""
+
 FIXTURE = Path(__file__).parents[2] / "web" / "lib" / "offline" / "fixture.json"
 
 LIMITS = [
@@ -48,6 +52,7 @@ def bundle(
     steps = iter(local([s for f in faults for s in f.repair.steps]))
     codes = local([f"{d.code} {d.name}" for d in k.dtcs.values()])
     return {
+        "format": FORMAT,
         "lang": lang,
         "limits": {"SHOW_NOTICE_FROM": SHOW_FROM}
         | {name: getattr(engine, name) for name in LIMITS},
