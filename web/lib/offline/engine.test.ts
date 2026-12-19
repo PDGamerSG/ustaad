@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { type Bundle, type Observations, OfflineEngine } from "./engine";
+import { type Bundle, FORMAT, type Observations, OfflineEngine } from "./engine";
 import fixture from "./fixture.json";
 
 const engine = new OfflineEngine(fixture.bundle as unknown as Bundle);
@@ -10,12 +10,17 @@ describe("the engine in the browser gives the answers of the Python engine", () 
     const d = engine.diagnose(job.observations as Observations);
     expect(d.status).toBe(job.status);
     expect(d.next_check?.id ?? null).toBe(job.next_check);
+    expect(d.notices.map((n) => n.id)).toEqual(job.notices);
     expect(d.candidates.map((c) => c.fault_id)).toEqual(job.candidates.map(([id]) => id));
     d.candidates.forEach((c, i) => {
       expect(c.probability).toBeCloseTo(job.candidates[i][1] as number, 3);
       expect(c.reasons.map((r) => r.supports)).toEqual(job.supports[i]);
     });
     expect(d.unknown_probability).toBeCloseTo(job.unknown, 3);
+  });
+
+  it("covers jobs with and without a notice", () => {
+    expect(new Set(fixture.jobs.map((j) => j.notices.length))).toEqual(new Set([0, 1]));
   });
 
   it("covers every outcome", () => {
@@ -32,6 +37,10 @@ describe("the engine in the browser gives the answers of the Python engine", () 
       expect(heard.dtcs).toEqual(saying.dtcs);
     },
   );
+});
+
+it("reads the format that the API writes", () => {
+  expect(fixture.bundle.format).toBe(FORMAT);
 });
 
 describe("repairs without a network", () => {

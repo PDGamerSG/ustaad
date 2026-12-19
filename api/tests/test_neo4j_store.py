@@ -7,7 +7,7 @@ import pytest
 
 from ustaad.demo_cases import generate
 from ustaad.knowledge import load_seed
-from ustaad.models import Booking, Case, Passport
+from ustaad.models import Booking, Case, Notice, Passport
 from ustaad.store.memory import MemoryStore
 from ustaad.store.neo4j import Neo4jStore
 
@@ -108,3 +108,24 @@ def test_bookings_match_the_memory_store(graph):
     graph.set_booking_status("booking-1", "arrived")
     assert len(graph.open_bookings("ws-tn-1", since)) == 1
     assert graph.booking("nope") is None
+
+
+def test_notices_match_the_memory_store(graph):
+    now = datetime.now(UTC)
+    memory = MemoryStore()
+    for store in (graph, memory):
+        for i in range(2):
+            store.add_notice(
+                Notice(
+                    id=f"notice-{i}",
+                    variant_id="kiger-10t",
+                    fault_id="boost_hose_leak",
+                    message={"en": "Check the clamp.", "ta": "கிளாம்பைப் பாருங்கள்."},
+                    created_at=now - timedelta(days=i),
+                )
+            )
+        assert store.end_notice("notice-1", now)
+        assert not store.end_notice("notice-1", now)
+        assert not store.end_notice("nope", now)
+    assert graph.notices() == memory.notices()
+    assert [n.ended_at for n in graph.notices()] == [None, now]

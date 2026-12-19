@@ -2,7 +2,7 @@ import time
 
 import pytest
 
-from ustaad.auth import DEMO_CODE, MAX_FAILURES, TOKEN_SECONDS, Auth, TooManyAttempts
+from ustaad.auth import BRAND, DEMO_CODE, MAX_FAILURES, TOKEN_SECONDS, Auth, TooManyAttempts
 from ustaad.config import Settings
 
 
@@ -16,7 +16,7 @@ def test_demo_code_works_only_without_real_codes():
     assert not real.is_demo
     assert real.sign_in("ws-tn-1", DEMO_CODE) is None
     assert real.sign_in("ws-mh-1", "") is None  # no code was set for this workshop
-    assert real.workshop(real.sign_in("ws-tn-1", "90210")) == "ws-tn-1"
+    assert real.account(real.sign_in("ws-tn-1", "90210")) == "ws-tn-1"
 
 
 def test_tokens_cannot_be_changed_or_shared_between_servers():
@@ -24,10 +24,10 @@ def test_tokens_cannot_be_changed_or_shared_between_servers():
     token = auth.sign_in("ws-tn-1", DEMO_CODE)
     payload, signature = token.split(".")
     other = make(secret_key="a").sign_in("ws-mh-1", DEMO_CODE).split(".")[0]
-    assert auth.workshop(f"{other}.{signature}") is None
-    assert make(secret_key="b").workshop(token) is None
+    assert auth.account(f"{other}.{signature}") is None
+    assert make(secret_key="b").account(token) is None
     for junk in ("", ".", "x.y", "நல்ல.ok", payload):
-        assert auth.workshop(junk) is None
+        assert auth.account(junk) is None
 
 
 def test_tokens_end(monkeypatch):
@@ -35,7 +35,7 @@ def test_tokens_end(monkeypatch):
     token = auth.sign_in("ws-tn-1", DEMO_CODE)
     later = time.time() + TOKEN_SECONDS + 1
     monkeypatch.setattr("ustaad.auth.time.time", lambda: later)
-    assert auth.workshop(token) is None
+    assert auth.account(token) is None
 
 
 def test_guessing_is_slowed_down():
@@ -45,3 +45,11 @@ def test_guessing_is_slowed_down():
     with pytest.raises(TooManyAttempts):
         auth.sign_in("ws-tn-1", DEMO_CODE)
     assert auth.sign_in("ws-mh-1", DEMO_CODE)
+
+
+def test_the_manufacturer_has_its_own_code():
+    real = make(workshop_codes={"ws-tn-1": "90210"}, brand_code="paris", secret_key="k")
+    assert real.account(real.sign_in(BRAND, "paris")) == BRAND
+    assert real.sign_in(BRAND, "90210") is None
+    closed = make(workshop_codes={"ws-tn-1": "90210"}, secret_key="k")
+    assert closed.sign_in(BRAND, DEMO_CODE) is None

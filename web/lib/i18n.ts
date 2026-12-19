@@ -120,7 +120,7 @@ const en = {
   lightTurtle: "Low power",
   signIn: "Sign in",
   signInHelp: "Sign in once a day to save jobs for this workshop.",
-  code: "Workshop code",
+  code: "Code",
   codeDemo: "Demo code: 1234",
   codeWrong: "This code is wrong. Try again.",
   codeWait: "Too many wrong codes. Wait one minute.",
@@ -172,6 +172,9 @@ const en = {
   queueRefused: "Jobs that could not be added: {n}",
   savedHere: "Saved on this phone",
   savedHereHelp: "The job is sent when the network is back. The service passport is made then.",
+  noticeFrom: "Notice from the manufacturer",
+  brandTitle: "Manufacturer",
+  brandHelp: "Sign in to see field data and to send notices to workshops.",
 };
 
 export type Key = keyof typeof en;
@@ -293,7 +296,7 @@ const hi: Record<Key, string> = {
   lightTurtle: "कम पावर",
   signIn: "साइन इन करें",
   signInHelp: "इस वर्कशॉप के जॉब सेव करने के लिए दिन में एक बार साइन इन कीजिए।",
-  code: "वर्कशॉप कोड",
+  code: "कोड",
   codeDemo: "डेमो कोड: 1234",
   codeWrong: "यह कोड गलत है। फिर कोशिश कीजिए।",
   codeWait: "कई बार गलत कोड डाला गया। एक मिनट रुकिए।",
@@ -345,6 +348,9 @@ const hi: Record<Key, string> = {
   queueRefused: "जो जॉब जुड़ नहीं सके: {n}",
   savedHere: "इस फ़ोन में सेव हो गया",
   savedHereHelp: "नेटवर्क आने पर जॉब भेजा जाएगा। सर्विस पासपोर्ट तभी बनेगा।",
+  noticeFrom: "कंपनी की सूचना",
+  brandTitle: "कंपनी",
+  brandHelp: "फ़ील्ड डेटा देखने और वर्कशॉप को सूचना भेजने के लिए साइन इन कीजिए।",
 };
 
 const ta: Record<Key, string> = {
@@ -464,7 +470,7 @@ const ta: Record<Key, string> = {
   lightTurtle: "குறைந்த பவர்",
   signIn: "உள்நுழை",
   signInHelp: "இந்த வொர்க்ஷாப்பின் ஜாப்களை சேமிக்க ஒரு நாளில் ஒருமுறை உள்நுழையுங்கள்.",
-  code: "வொர்க்ஷாப் கோட்",
+  code: "கோட்",
   codeDemo: "டெமோ கோட்: 1234",
   codeWrong: "இந்த கோட் தவறு. மீண்டும் முயலுங்கள்.",
   codeWait: "பல முறை தவறான கோட். ஒரு நிமிடம் காத்திருங்கள்.",
@@ -516,6 +522,9 @@ const ta: Record<Key, string> = {
   queueRefused: "சேர்க்க முடியாத ஜாப்கள்: {n}",
   savedHere: "இந்த ஃபோனில் சேமிக்கப்பட்டது",
   savedHereHelp: "நெட்வொர்க் வந்ததும் ஜாப் அனுப்பப்படும். சர்வீஸ் பாஸ்போர்ட் அப்போது உருவாகும்.",
+  noticeFrom: "நிறுவனத்தின் அறிவிப்பு",
+  brandTitle: "நிறுவனம்",
+  brandHelp: "களத் தரவைப் பார்க்கவும் வொர்க்ஷாப்களுக்கு அறிவிப்பு அனுப்பவும் உள்நுழையுங்கள்.",
 };
 
 const screens: Record<string, Record<Key, string>> = { en, hi, ta };

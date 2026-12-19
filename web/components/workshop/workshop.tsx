@@ -14,6 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Complaint } from "@/components/workshop/complaint";
 import { JobCard } from "@/components/workshop/job-card";
 import { NetworkBar } from "@/components/workshop/network-bar";
+import { Notices } from "@/components/workshop/notices";
 import { Question } from "@/components/workshop/question";
 import { Repair } from "@/components/workshop/repair";
 import { Found, Handover } from "@/components/workshop/result";
@@ -148,7 +149,16 @@ export function Workshop() {
 
       {/* The wall: what to read above the line, what to press below it. */}
       <div className="grid flex-1 lg:grid-cols-[1.45fr_1fr] lg:overflow-hidden lg:rounded-xl lg:ring-1 lg:ring-border">
-        <div className="flex min-h-[calc(100svh-3.5rem)] flex-col lg:min-h-[40rem]">{screen()}</div>
+        <div className="flex min-h-[calc(100svh-3.5rem)] flex-col lg:min-h-[40rem]">
+          {(stage === "checks" || stage === "repair") && (
+            <Notices
+              notices={(diagnosis?.notices ?? []).filter(
+                (n) => stage === "checks" || n.fault_id === top?.fault_id,
+              )}
+            />
+          )}
+          {screen()}
+        </div>
         <JobCard catalog={catalog} diagnosis={started ? diagnosis : undefined} />
       </div>
       <SignInDialog

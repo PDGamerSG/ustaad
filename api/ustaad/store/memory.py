@@ -5,7 +5,7 @@ from datetime import datetime
 from threading import Lock
 
 from ustaad.knowledge import load_seed
-from ustaad.models import Booking, BookingStatus, Case, Evidence, Knowledge, Passport
+from ustaad.models import Booking, BookingStatus, Case, Evidence, Knowledge, Notice, Passport
 
 
 def count_evidence(cases: list[Case]) -> Evidence:
@@ -36,6 +36,7 @@ class MemoryStore:
         self._cases = {c.id: c for c in cases or []}
         self._passports: dict[str, Passport] = {}
         self._bookings: dict[str, Booking] = {}
+        self._notices: dict[str, Notice] = {}
         self._evidence: Evidence | None = None
         self._lock = Lock()
 
@@ -90,6 +91,20 @@ class MemoryStore:
         with self._lock:
             booking = self._bookings[booking_id]
             self._bookings[booking_id] = booking.model_copy(update={"status": status})
+
+    def add_notice(self, notice: Notice) -> None:
+        self._notices[notice.id] = notice
+
+    def notices(self) -> list[Notice]:
+        return sorted(self._notices.values(), key=lambda n: n.created_at, reverse=True)
+
+    def end_notice(self, notice_id: str, at: datetime) -> bool:
+        with self._lock:
+            notice = self._notices.get(notice_id)
+            if notice is None or notice.ended_at is not None:
+                return False
+            self._notices[notice_id] = notice.model_copy(update={"ended_at": at})
+            return True
 
     def close(self) -> None:
         pass
