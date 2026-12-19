@@ -86,6 +86,7 @@ On 6000 simulated cars: 89% right fault, 2% wrong, 9% sent to the hotline. A mec
 ## What is real and what is not
 
 - Fault codes follow the public OBD-II standard. Symptoms, checks and repair steps are general automotive knowledge, not Renault service data. They need a review by a qualified technician before anyone uses them on a car.
+- The noise check was tested with computer-made sounds only, not with recordings of real cars. Expect to tune its limits in a workshop.
 - The limits for car signals are general engineering values. The bridge was tested with an OBD-II emulator and a KUKSA broker, not in a real car.
 - The app stores the first names of mechanics who agree to a skill record. Tell them what is stored, and follow the data protection law of India before real use.
 - Workshops book no real parts. "Part is ready" is a button that a person presses, and there is no link to a stock system yet.
