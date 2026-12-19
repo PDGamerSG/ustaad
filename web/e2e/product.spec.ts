@@ -95,10 +95,7 @@ test("a notice from the manufacturer reaches the mechanic", async ({ page }) => 
 
 test("a job without a network arrives later, once", async ({ page }) => {
   await page.goto("/workshop");
-  await page.waitForFunction(async () => {
-    const kept = (await caches.keys()).length === 2 && navigator.serviceWorker.controller;
-    return kept && Boolean(await caches.match("/workshop"));
-  });
+  await expect(page.getByText("Ready to work without a network")).toBeVisible();
   compose("stop", "web", "api");
   try {
     await page.goto("/workshop");
