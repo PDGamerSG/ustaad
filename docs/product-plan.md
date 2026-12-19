@@ -49,6 +49,8 @@ Repair steps come only from the graph. The language model translates, phrases qu
 - Job close-out that feeds the graph
 - Hand-over to hotline with the case attached
 
+- Works without a network after the first visit, for mobile workshops in places with a weak signal. Closed jobs are sent later
+
 ### In the car
 
 - Watches standard car signals and warns the driver with one headline and one action
