@@ -11,8 +11,8 @@ from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import AfterValidator, AwareDatetime, BaseModel, Field
 
-from ustaad import insights, offline
-from ustaad.auth import TOKEN_SECONDS, Auth, TooManyAttempts
+from ustaad import insights, notices, offline
+from ustaad.auth import BRAND, TOKEN_SECONDS, Auth, TooManyAttempts
 from ustaad.config import get_settings
 from ustaad.engine import Answer, Diagnosis, Engine, Observations
 from ustaad.language import LANGUAGES, Language, Understanding
@@ -22,6 +22,7 @@ from ustaad.models import (
     Case,
     Fault,
     Knowledge,
+    Notice,
     Outcome,
     Passport,
     Severity,
@@ -90,13 +91,24 @@ AuthDep = Annotated[Auth, Depends(get_auth)]
 def signed_in_workshop(
     auth: AuthDep, store: StoreDep, authorization: Annotated[str, Header()] = ""
 ) -> str:
-    workshop = auth.workshop(authorization.removeprefix("Bearer "))
+    workshop = auth.account(authorization.removeprefix("Bearer "))
     if workshop is None or workshop not in store.knowledge().workshops:
         raise HTTPException(401, "sign in as a workshop first")
     return workshop
 
 
 WorkshopDep = Annotated[str, Depends(signed_in_workshop)]
+
+
+def signed_in_brand(auth: AuthDep, authorization: Annotated[str, Header()] = "") -> None:
+    if auth.account(authorization.removeprefix("Bearer ")) != BRAND:
+        raise HTTPException(401, "sign in as the manufacturer first")
+
+
+def brand_or_demo(auth: AuthDep, authorization: Annotated[str, Header()] = "") -> None:
+    """Field data belongs to the manufacturer. Only the demo shows it to everyone."""
+    if not auth.is_demo:
+        signed_in_brand(auth, authorization)
 
 
 def _known_language(lang: str) -> str:
@@ -181,7 +193,7 @@ def offline_bundle(store: StoreDep, language: LanguageDep, lang: Lang = "en") ->
     return {
         "made_at": datetime.now(UTC),
         "catalog": catalog(store, language, lang),
-        **offline.bundle(store.knowledge(), store.evidence(), language, lang),
+        **offline.bundle(store.knowledge(), store.evidence(), language, lang, store.notices()),
     }
 
 
@@ -231,11 +243,19 @@ class CheckOut(BaseModel):
     minutes: int
 
 
+class NoticeOut(BaseModel):
+    id: str
+    fault_id: str
+    message: str
+    created_at: datetime
+
+
 class DiagnoseOut(BaseModel):
     status: Literal["need_symptom", "ask", "diagnosed", "handover"]
     candidates: list[CandidateOut]
     unknown_probability: float
     next_check: CheckOut | None
+    notices: list[NoticeOut] = []
 
 
 def _describe(k: Knowledge, language: Language, d: Diagnosis, lang: str) -> DiagnoseOut:
@@ -286,7 +306,16 @@ def _describe(k: Knowledge, language: Language, d: Diagnosis, lang: str) -> Diag
 def diagnose(body: DiagnoseIn, store: StoreDep, language: LanguageDep) -> DiagnoseOut:
     k = store.knowledge()
     _check_observations(k, body)
-    return _describe(k, language, Engine(k, store.evidence()).diagnose(body), body.lang)
+    d = Engine(k, store.evidence()).diagnose(body)
+    out = _describe(k, language, d, body.lang)
+    likely = {c.fault_id: c.probability for c in d.candidates}
+    found = notices.relevant(store.notices(), body.variant_id, likely)
+    texts = language.localise([n.message for n in found], body.lang)
+    out.notices = [
+        NoticeOut(id=n.id, fault_id=n.fault_id, message=text, created_at=n.created_at)
+        for n, text in zip(found, texts, strict=True)
+    ]
+    return out
 
 
 # --- repair ------------------------------------------------------------------
@@ -358,6 +387,16 @@ def repair(body: RepairIn, store: StoreDep, language: LanguageDep) -> RepairOut:
 # --- workshop sign-in --------------------------------------------------------
 
 
+def _token(auth: Auth, account: str, code: str) -> str:
+    try:
+        token = auth.sign_in(account, code)
+    except TooManyAttempts as error:
+        raise HTTPException(429, "too many wrong codes, wait a minute") from error
+    if token is None:
+        raise HTTPException(401, "the code is wrong")
+    return token
+
+
 class SignInIn(BaseModel):
     workshop_id: str
     code: str = Field(min_length=1, max_length=64)
@@ -372,13 +411,27 @@ class SignInOut(BaseModel):
 @app.post("/workshop/sign-in")
 def sign_in(body: SignInIn, store: StoreDep, auth: AuthDep) -> SignInOut:
     _require([body.workshop_id], store.knowledge().workshops, "workshop")
-    try:
-        token = auth.sign_in(body.workshop_id, body.code)
-    except TooManyAttempts as error:
-        raise HTTPException(429, "too many wrong codes, wait a minute") from error
-    if token is None:
-        raise HTTPException(401, "the code is wrong")
+    token = _token(auth, body.workshop_id, body.code)
     return SignInOut(token=token, workshop_id=body.workshop_id, seconds=TOKEN_SECONDS)
+
+
+class BrandSignInIn(BaseModel):
+    code: str = Field(min_length=1, max_length=64)
+
+
+class BrandSignInOut(BaseModel):
+    token: str
+    seconds: int
+
+
+@app.post("/brand/sign-in")
+def brand_sign_in(body: BrandSignInIn, auth: AuthDep) -> BrandSignInOut:
+    return BrandSignInOut(token=_token(auth, BRAND, body.code), seconds=TOKEN_SECONDS)
+
+
+@app.get("/brand/me", dependencies=[Depends(signed_in_brand)])
+def brand_me() -> dict:
+    return {"brand": True}
 
 
 @app.get("/workshop/me")
@@ -847,7 +900,7 @@ def update_booking(
 # --- manufacturer console ----------------------------------------------------
 
 
-@app.get("/insights")
+@app.get("/insights", dependencies=[Depends(brand_or_demo)])
 def get_insights(store: StoreDep) -> dict:
     k = store.knowledge()
     now = datetime.now(UTC)
@@ -855,6 +908,15 @@ def get_insights(store: StoreDep) -> dict:
     return {
         "generated_at": now,
         **insights.build(k, cases, now).model_dump(),
+        "notices": [
+            {
+                **n.model_dump(),
+                "message": n.message["en"],
+                "result": notices.result(n, cases).model_dump(),
+            }
+            for n in store.notices()
+            if n.ended_at is None or n.ended_at >= now - timedelta(days=insights.RECENT_DAYS)
+        ],
         "names": {
             "variants": {v.id: v.name for v in k.variants.values()},
             "faults": {f.id: f.name["en"] for f in k.faults.values()},
@@ -862,6 +924,37 @@ def get_insights(store: StoreDep) -> dict:
             "regions": {r.id: r.name for r in k.regions.values()},
         },
     }
+
+
+NoticeText = Annotated[str, Field(min_length=5, max_length=300)]
+
+
+class NoticeIn(BaseModel):
+    variant_id: str
+    fault_id: str
+    message: dict[Lang, NoticeText]
+    """By language. English is needed. Other languages are translated if they are missing."""
+
+
+@app.post("/brand/notices", status_code=201, dependencies=[Depends(signed_in_brand)])
+def send_notice(body: NoticeIn, store: StoreDep) -> dict:
+    """Tell every mechanic who meets this fault on this car what to look at."""
+    _fault_of_variant(store.knowledge(), body.variant_id, body.fault_id)
+    if "en" not in body.message:
+        raise HTTPException(422, "the notice needs an English text")
+    same = (body.variant_id, body.fault_id)
+    if any(n.ended_at is None and (n.variant_id, n.fault_id) == same for n in store.notices()):
+        raise HTTPException(409, "there is already an open notice for this fault on this car")
+    notice = Notice(id=str(uuid4()), created_at=datetime.now(UTC), **body.model_dump())
+    store.add_notice(notice)
+    return {"id": notice.id}
+
+
+@app.post("/brand/notices/{notice_id}/end", dependencies=[Depends(signed_in_brand)])
+def end_notice(notice_id: str, store: StoreDep) -> dict:
+    if not store.end_notice(notice_id, datetime.now(UTC)):
+        raise HTTPException(404, "there is no open notice with this id")
+    return {"id": notice_id}
 
 
 class Node(BaseModel):

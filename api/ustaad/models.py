@@ -151,6 +151,17 @@ class Booking(BaseModel):
     created_at: datetime
 
 
+class Notice(BaseModel):
+    """A line from the manufacturer to every mechanic who meets this fault on this car."""
+
+    id: str
+    variant_id: str
+    fault_id: str
+    message: Text
+    created_at: datetime
+    ended_at: datetime | None = None
+
+
 class Evidence(BaseModel):
     """Counts from jobs that were confirmed as fixed."""
 

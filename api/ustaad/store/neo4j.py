@@ -8,7 +8,7 @@ from hashlib import sha256
 from neo4j import Driver, GraphDatabase, RoutingControl
 
 from ustaad.knowledge import validate
-from ustaad.models import Booking, BookingStatus, Case, Evidence, Knowledge, Passport
+from ustaad.models import Booking, BookingStatus, Case, Evidence, Knowledge, Notice, Passport
 
 EVIDENCE_TTL_SECONDS = 60
 BATCH = 500
@@ -30,6 +30,7 @@ CONSTRAINTS = [
     "CREATE CONSTRAINT IF NOT EXISTS FOR (n:Case) REQUIRE n.id IS UNIQUE",
     "CREATE CONSTRAINT IF NOT EXISTS FOR (n:Passport) REQUIRE n.id IS UNIQUE",
     "CREATE CONSTRAINT IF NOT EXISTS FOR (n:Booking) REQUIRE n.id IS UNIQUE",
+    "CREATE CONSTRAINT IF NOT EXISTS FOR (n:Notice) REQUIRE n.id IS UNIQUE",
     "CREATE INDEX case_closed_at IF NOT EXISTS FOR (n:Case) ON (n.closed_at)",
 ]
 
@@ -463,3 +464,45 @@ class Neo4jStore:
         self._write(
             "MATCH (b:Booking {id: $id}) SET b.status = $status", id=booking_id, status=status
         )
+
+    # --- notices ---------------------------------------------------------
+
+    def add_notice(self, notice: Notice) -> None:
+        self._write(
+            """MATCH (v:Variant {id: $variant_id}) MATCH (f:Fault {id: $fault_id})
+            CREATE (n:Notice {id: $id, message_json: $message, created_at: $created_at})
+            CREATE (n)-[:FOR]->(v) CREATE (n)-[:ABOUT]->(f)""",
+            **{
+                **notice.model_dump(exclude={"ended_at"}),
+                "message": json.dumps(notice.message, ensure_ascii=False),
+            },
+        )
+
+    def notices(self) -> list[Notice]:
+        rows = self._read(
+            """MATCH (v:Variant)<-[:FOR]-(n:Notice)-[:ABOUT]->(f:Fault)
+            RETURN n.id AS id, v.id AS variant_id, f.id AS fault_id, n.message_json AS message,
+                   n.created_at AS created_at, n.ended_at AS ended_at
+            ORDER BY created_at DESC"""
+        )
+        return [
+            Notice(
+                **{
+                    **r,
+                    "message": json.loads(r["message"]),
+                    "created_at": r["created_at"].to_native(),
+                    "ended_at": r["ended_at"] and r["ended_at"].to_native(),
+                }
+            )
+            for r in rows
+        ]
+
+    def end_notice(self, notice_id: str, at: datetime) -> bool:
+        records, _, _ = self._driver.execute_query(
+            "MATCH (n:Notice {id: $id}) WHERE n.ended_at IS NULL SET n.ended_at = $at "
+            "RETURN n.id AS id",
+            id=notice_id,
+            at=at,
+            database_=self._db,
+        )
+        return bool(records)

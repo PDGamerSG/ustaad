@@ -27,6 +27,8 @@ class Settings(BaseSettings):
 
     # Sign-in codes by workshop id, as JSON. Without them the demo code works everywhere.
     workshop_codes: dict[str, str] = {}
+    brand_code: str = ""
+    """Sign-in code of the manufacturer, for the console and for notices."""
     secret_key: str = ""
 
     # Synthetic case history, so the console has something to show.
