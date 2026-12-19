@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { SeverityLabel } from "@/components/severity";
 import { Button } from "@/components/ui/button";
 import { Odometer } from "@/components/workshop/odometer";
+import { PersonField } from "@/components/workshop/person";
 import { useCloseJob } from "@/components/workshop/use-close-job";
 import { useCatalog } from "@/hooks/use-api";
 import { useText } from "@/hooks/use-text";
@@ -100,6 +101,7 @@ export function Handover({ diagnosis }: { diagnosis: Diagnosis }) {
           <ClipboardCopy className="size-5" aria-hidden />
           {t("copyCard")}
         </Button>
+        <PersonField />
         <Odometer />
         <Button
           variant="secondary"

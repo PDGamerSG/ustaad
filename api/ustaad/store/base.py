@@ -3,7 +3,16 @@
 from datetime import datetime
 from typing import Protocol
 
-from ustaad.models import Booking, BookingStatus, Case, Evidence, Knowledge, Notice, Passport
+from ustaad.models import (
+    Booking,
+    BookingStatus,
+    Case,
+    Evidence,
+    Knowledge,
+    Mechanic,
+    Notice,
+    Passport,
+)
 
 
 class Store(Protocol):
@@ -45,6 +54,24 @@ class Store(Protocol):
 
     def end_notice(self, notice_id: str, at: datetime) -> bool:
         """False if there is no such open notice."""
+        ...
+
+    def add_mechanic(self, mechanic: Mechanic) -> None: ...
+
+    def mechanic(self, *, link: str) -> Mechanic | None: ...
+
+    def mechanics(self, workshop_id: str) -> list[Mechanic]:
+        """The people of one workshop, by name."""
+        ...
+
+    def set_member(self, mechanic_id: str, workshop_id: str, member: bool) -> None: ...
+
+    def mechanic_cases(self, mechanic_id: str) -> list[Case]:
+        """Oldest first."""
+        ...
+
+    def forget_mechanic(self, mechanic_id: str) -> None:
+        """Delete the person. The jobs stay, without a name."""
         ...
 
     def close(self) -> None: ...

@@ -116,3 +116,38 @@ test("a job without a network arrives later, once", async ({ page }) => {
   await expect(page.getByText("Jobs sent: 1")).toBeVisible();
   await expect(page.getByText("Jobs waiting to be sent")).toBeHidden();
 });
+
+test("a skill record belongs to the mechanic and moves to a new workshop", async ({ page }) => {
+  await page.goto("/workshop");
+  await button(page, "No pickup, whistling sound").click();
+  await button(page, "Start checks").click();
+  await button(page, "Yes").click();
+  await button(page, "Show repair steps").click();
+  await button(page, "Add a person").click();
+  await signIn(page);
+  await page.getByLabel("Name", { exact: true }).fill("Selvi");
+  await button(page, "Add").click();
+  const record = await page.getByRole("dialog").getByRole("link").getAttribute("href");
+  await button(page, "It is scanned").click();
+  await expect(page.getByRole("combobox", { name: /Who did the job/ })).toContainText("Selvi");
+  await button(page, "Yes, fixed").click();
+  await expect(page.getByRole("heading", { name: "Job saved" })).toBeVisible();
+
+  await page.goto(record!);
+  await expect(page.getByRole("heading", { name: "Selvi" })).toBeVisible();
+  await expect(page.getByText("Confirmed repairs: 1")).toBeVisible();
+  await expect(page.getByText("1 of 3 faults")).toBeVisible();
+
+  await page.goto(`/workshop?join=${record!.split("/").pop()}`);
+  await choose(page, "Workshop", "Jaipur");
+  await button(page, "Yes, add").click();
+  await signIn(page);
+  await expect(page.getByText("Selvi now works at Jaipur")).toBeVisible();
+
+  await page.goto(record!);
+  await button(page, "Delete my record").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete my record" }).click();
+  await expect(page.getByText("Your record is deleted.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("This skill record does not exist.")).toBeVisible();
+});

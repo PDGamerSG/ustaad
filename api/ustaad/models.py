@@ -122,6 +122,19 @@ class Case(BaseModel):
     source: Literal["demo", "live"] = "live"
     passport_id: str | None = None
     odometer_km: int | None = Field(default=None, ge=0, le=2_000_000)
+    mechanic_id: str | None = None
+
+
+class Mechanic(BaseModel):
+    """A person who repairs cars. The record belongs to this person, not to a workshop."""
+
+    id: str
+    """Known to the workshops of this person, to mark who did a job."""
+    link: str
+    """The secret that opens the record. Only the mechanic gets it."""
+    name: str
+    workshops: list[str] = Field(default_factory=list)
+    created_at: datetime
 
 
 class Passport(BaseModel):

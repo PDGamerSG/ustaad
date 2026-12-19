@@ -8,7 +8,16 @@ from hashlib import sha256
 from neo4j import Driver, GraphDatabase, RoutingControl
 
 from ustaad.knowledge import validate
-from ustaad.models import Booking, BookingStatus, Case, Evidence, Knowledge, Notice, Passport
+from ustaad.models import (
+    Booking,
+    BookingStatus,
+    Case,
+    Evidence,
+    Knowledge,
+    Mechanic,
+    Notice,
+    Passport,
+)
 
 EVIDENCE_TTL_SECONDS = 60
 BATCH = 500
@@ -31,6 +40,8 @@ CONSTRAINTS = [
     "CREATE CONSTRAINT IF NOT EXISTS FOR (n:Passport) REQUIRE n.id IS UNIQUE",
     "CREATE CONSTRAINT IF NOT EXISTS FOR (n:Booking) REQUIRE n.id IS UNIQUE",
     "CREATE CONSTRAINT IF NOT EXISTS FOR (n:Notice) REQUIRE n.id IS UNIQUE",
+    "CREATE CONSTRAINT IF NOT EXISTS FOR (n:Mechanic) REQUIRE n.id IS UNIQUE",
+    "CREATE CONSTRAINT IF NOT EXISTS FOR (n:Mechanic) REQUIRE n.link IS UNIQUE",
     "CREATE INDEX case_closed_at IF NOT EXISTS FOR (n:Case) ON (n.closed_at)",
 ]
 
@@ -62,6 +73,10 @@ CALL (c, row) {
 CALL (c, row) {
   MATCH (p:Passport {id: row.passport_id})
   MERGE (p)-[:HAS_JOB]->(c)
+}
+CALL (c, row) {
+  MATCH (m:Mechanic {id: row.mechanic_id})
+  MERGE (c)-[:DONE_BY]->(m)
 }
 """
 
@@ -373,9 +388,11 @@ class Neo4jStore:
             MATCH (c)-[:ON]->(v:Variant) MATCH (c)-[:AT]->(w:Workshop)
             OPTIONAL MATCH (c)-[:RESOLVED_AS]->(f:Fault)
             OPTIONAL MATCH (p:Passport)-[:HAS_JOB]->(c)
+            OPTIONAL MATCH (c)-[:DONE_BY]->(m:Mechanic)
             RETURN c.id AS id, v.id AS variant_id, w.id AS workshop_id, f.id AS fault_id,
                    c.outcome AS outcome, c.minutes AS minutes, c.closed_at AS closed_at,
                    c.source AS source, c.odometer_km AS odometer_km, p.id AS passport_id,
+                   m.id AS mechanic_id,
                    COLLECT { MATCH (c)-[:REPORTED]->(s:Symptom) RETURN s.id } AS symptoms,
                    COLLECT { MATCH (c)-[:LOGGED]->(d:FaultCode) RETURN d.code } AS dtcs
             ORDER BY closed_at""",
@@ -506,3 +523,46 @@ class Neo4jStore:
             database_=self._db,
         )
         return bool(records)
+
+    # --- mechanics -------------------------------------------------------
+
+    def add_mechanic(self, mechanic: Mechanic) -> None:
+        self._write(
+            """CREATE (m:Mechanic {id: $id, link: $link, name: $name, created_at: $created_at})
+            WITH m UNWIND $workshops AS workshop
+            MATCH (w:Workshop {id: workshop})
+            CREATE (m)-[:WORKS_AT]->(w)""",
+            **mechanic.model_dump(),
+        )
+
+    def _mechanics(self, match: str, **params) -> list[Mechanic]:
+        rows = self._read(
+            match
+            + """
+            RETURN m.id AS id, m.link AS link, m.name AS name, m.created_at AS created_at,
+                   COLLECT { MATCH (m)-[:WORKS_AT]->(w:Workshop)
+                             RETURN w.id ORDER BY w.id } AS workshops
+            ORDER BY name, id""",
+            **params,
+        )
+        return [Mechanic(**{**r, "created_at": r["created_at"].to_native()}) for r in rows]
+
+    def mechanic(self, *, link: str) -> Mechanic | None:
+        found = self._mechanics("MATCH (m:Mechanic {link: $link})", link=link)
+        return found[0] if found else None
+
+    def mechanics(self, workshop_id: str) -> list[Mechanic]:
+        return self._mechanics(
+            "MATCH (m:Mechanic)-[:WORKS_AT]->(:Workshop {id: $workshop})", workshop=workshop_id
+        )
+
+    def set_member(self, mechanic_id: str, workshop_id: str, member: bool) -> None:
+        find = "MATCH (m:Mechanic {id: $id}) MATCH (w:Workshop {id: $workshop}) "
+        change = "MERGE (m)-[:WORKS_AT]->(w)" if member else "MATCH (m)-[r:WORKS_AT]->(w) DELETE r"
+        self._write(find + change, id=mechanic_id, workshop=workshop_id)
+
+    def mechanic_cases(self, mechanic_id: str) -> list[Case]:
+        return self._cases("MATCH (c:Case)-[:DONE_BY]->(:Mechanic {id: $id})", id=mechanic_id)
+
+    def forget_mechanic(self, mechanic_id: str) -> None:
+        self._write("MATCH (m:Mechanic {id: $id}) DETACH DELETE m", id=mechanic_id)

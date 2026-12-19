@@ -5,7 +5,16 @@ from datetime import datetime
 from threading import Lock
 
 from ustaad.knowledge import load_seed
-from ustaad.models import Booking, BookingStatus, Case, Evidence, Knowledge, Notice, Passport
+from ustaad.models import (
+    Booking,
+    BookingStatus,
+    Case,
+    Evidence,
+    Knowledge,
+    Mechanic,
+    Notice,
+    Passport,
+)
 
 
 def count_evidence(cases: list[Case]) -> Evidence:
@@ -37,6 +46,7 @@ class MemoryStore:
         self._passports: dict[str, Passport] = {}
         self._bookings: dict[str, Booking] = {}
         self._notices: dict[str, Notice] = {}
+        self._mechanics: dict[str, Mechanic] = {}
         self._evidence: Evidence | None = None
         self._lock = Lock()
 
@@ -105,6 +115,35 @@ class MemoryStore:
                 return False
             self._notices[notice_id] = notice.model_copy(update={"ended_at": at})
             return True
+
+    def add_mechanic(self, mechanic: Mechanic) -> None:
+        self._mechanics[mechanic.id] = mechanic
+
+    def mechanic(self, *, link: str) -> Mechanic | None:
+        return next((m for m in self._mechanics.values() if m.link == link), None)
+
+    def mechanics(self, workshop_id: str) -> list[Mechanic]:
+        found = [m for m in self._mechanics.values() if workshop_id in m.workshops]
+        return sorted(found, key=lambda m: (m.name, m.id))
+
+    def set_member(self, mechanic_id: str, workshop_id: str, member: bool) -> None:
+        with self._lock:
+            mechanic = self._mechanics[mechanic_id]
+            others = [w for w in mechanic.workshops if w != workshop_id]
+            workshops = sorted([*others, workshop_id] if member else others)
+            self._mechanics[mechanic_id] = mechanic.model_copy(update={"workshops": workshops})
+
+    def mechanic_cases(self, mechanic_id: str) -> list[Case]:
+        with self._lock:
+            cases = [c for c in self._cases.values() if c.mechanic_id == mechanic_id]
+        return sorted(cases, key=lambda c: c.closed_at)
+
+    def forget_mechanic(self, mechanic_id: str) -> None:
+        with self._lock:
+            self._mechanics.pop(mechanic_id, None)
+            for c in list(self._cases.values()):
+                if c.mechanic_id == mechanic_id:
+                    self._cases[c.id] = c.model_copy(update={"mechanic_id": None})
 
     def close(self) -> None:
         pass

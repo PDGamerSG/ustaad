@@ -7,7 +7,7 @@ import pytest
 
 from ustaad.demo_cases import generate
 from ustaad.knowledge import load_seed
-from ustaad.models import Booking, Case, Notice, Passport
+from ustaad.models import Booking, Case, Mechanic, Notice, Passport
 from ustaad.store.memory import MemoryStore
 from ustaad.store.neo4j import Neo4jStore
 
@@ -129,3 +129,44 @@ def test_notices_match_the_memory_store(graph):
         assert not store.end_notice("nope", now)
     assert graph.notices() == memory.notices()
     assert [n.ended_at for n in graph.notices()] == [None, now]
+
+
+def test_mechanics_match_the_memory_store(graph):
+    now = datetime.now(UTC)
+    memory = MemoryStore()
+    for store in (graph, memory):
+        for i, name in enumerate(["Selvi", "Arjun"]):
+            store.add_mechanic(
+                Mechanic(
+                    id=f"person-{i}",
+                    link=f"link-{i}",
+                    name=name,
+                    workshops=["ws-tn-1"],
+                    created_at=now,
+                )
+            )
+        store.add_cases(
+            [
+                Case(
+                    id="mechanic-job",
+                    variant_id="kwid-10",
+                    workshop_id="ws-tn-1",
+                    fault_id="battery_weak",
+                    outcome="fixed",
+                    minutes=20,
+                    closed_at=now,
+                    mechanic_id="person-0",
+                )
+            ]
+        )
+        store.set_member("person-0", "ws-mh-1", True)
+        store.set_member("person-0", "ws-mh-1", True)
+        store.set_member("person-1", "ws-tn-1", False)
+    assert graph.mechanic(link="link-0") == memory.mechanic(link="link-0")
+    assert graph.mechanic(link="link-0").workshops == ["ws-mh-1", "ws-tn-1"]
+    assert graph.mechanics("ws-tn-1") == memory.mechanics("ws-tn-1")
+    assert graph.mechanic_cases("person-0") == memory.mechanic_cases("person-0")
+    for store in (graph, memory):
+        store.forget_mechanic("person-0")
+        assert store.mechanic(link="link-0") is None
+        assert store.case("mechanic-job").mechanic_id is None
