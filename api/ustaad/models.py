@@ -132,6 +132,25 @@ class Passport(BaseModel):
     created_at: datetime
 
 
+BookingStatus = Literal["waiting", "part_ready", "part_ordered", "arrived"]
+
+
+class Booking(BaseModel):
+    """A car on its way to a workshop. The owner is known only by the short code."""
+
+    id: str
+    code: str
+    workshop_id: str
+    variant_id: str
+    symptoms: list[str] = Field(default_factory=list)
+    dtcs: list[str] = Field(default_factory=list)
+    checks: dict[str, Literal["yes", "no"]] = Field(default_factory=dict)
+    """Checks that the car has measured."""
+    passport_id: str | None = None
+    status: BookingStatus = "waiting"
+    created_at: datetime
+
+
 class Evidence(BaseModel):
     """Counts from jobs that were confirmed as fixed."""
 

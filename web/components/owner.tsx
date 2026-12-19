@@ -1,7 +1,8 @@
 "use client";
 
 import { Share2, TriangleAlert } from "lucide-react";
-import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import useSWRMutation from "swr/mutation";
 
@@ -9,6 +10,7 @@ import { ApiProblem } from "@/components/api-problem";
 import { LanguageSelect } from "@/components/language-select";
 import { MicButton } from "@/components/mic-button";
 import { SelectField } from "@/components/select-field";
+import { SendToWorkshop } from "@/components/send-to-workshop";
 import { severityIcon } from "@/components/severity";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -34,9 +36,17 @@ export function Owner() {
   const hydrated = useHydrated();
   const t = useText();
   const { lang, variantId, set } = useApp();
+  // Set when the owner comes from the service passport of the car.
+  const params = useSearchParams();
+  const fromPassport = params.get("car");
+  const passportId = fromPassport === variantId ? params.get("p") : null;
   const [text, setText] = useState("");
   const [lights, setLights] = useState<string[]>([]);
   const { data: catalog, error: catalogError, mutate } = useCatalog(lang);
+  const linkedCar = catalog?.variants.find((v) => v.id === fromPassport)?.id;
+  useEffect(() => {
+    if (linkedCar) set({ variantId: linkedCar });
+  }, [linkedCar, set]);
   const { data, error, isMutating, trigger, reset } = useSWRMutation(
     "/triage",
     (path: string, { arg }: { arg: Ask }) => post<Triage>(path, arg),
@@ -148,7 +158,13 @@ export function Owner() {
           <p className="text-lg font-semibold">{t("ownerNotUnderstood")}</p>
         )}
         {!isMutating && data?.understood && data.urgency && (
-          <Answer result={data} urgency={data.urgency} onShare={() => share(data)} />
+          <Answer
+            result={data}
+            urgency={data.urgency}
+            variantId={variantId}
+            passportId={passportId}
+            onShare={() => share(data)}
+          />
         )}
       </div>
     </main>
@@ -158,10 +174,14 @@ export function Owner() {
 function Answer({
   result,
   urgency,
+  variantId,
+  passportId,
   onShare,
 }: {
   result: Triage;
   urgency: Severity;
+  variantId: string;
+  passportId: string | null;
   onShare: () => void;
 }) {
   const t = useText();
@@ -206,10 +226,21 @@ function Answer({
         </section>
       )}
 
-      <Button className="mt-7 h-12 px-5 text-base" onClick={onShare}>
-        <Share2 aria-hidden />
-        {t("sendWorkshop")}
-      </Button>
+      <section className="mt-8 rounded-xl bg-card p-5 ring-1 ring-border sm:p-6">
+        <h3 className="text-xl font-semibold">{t("bookTitle")}</h3>
+        <p className="mt-1">{t("bookHelp")}</p>
+        <SendToWorkshop
+          className="mt-4"
+          variantId={variantId}
+          symptoms={result.symptoms}
+          dtcs={result.dtcs}
+          passportId={passportId}
+        />
+        <Button variant="ghost" className="mt-2 h-12 w-full text-base" onClick={onShare}>
+          <Share2 aria-hidden />
+          {t("sendWorkshop")}
+        </Button>
+      </section>
       <p className="mt-4 text-muted-foreground">{t("notDiagnosis")}</p>
     </article>
   );

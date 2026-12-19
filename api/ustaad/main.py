@@ -3,7 +3,7 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
-from secrets import token_urlsafe
+from secrets import choice, token_urlsafe
 from typing import Annotated, Literal
 from uuid import uuid4
 
@@ -16,7 +16,17 @@ from ustaad.auth import TOKEN_SECONDS, Auth, TooManyAttempts
 from ustaad.config import get_settings
 from ustaad.engine import Answer, Diagnosis, Engine, Observations
 from ustaad.language import LANGUAGES, Language, Understanding
-from ustaad.models import Case, Evidence, Fault, Knowledge, Outcome, Passport, Severity
+from ustaad.models import (
+    Booking,
+    BookingStatus,
+    Case,
+    Evidence,
+    Fault,
+    Knowledge,
+    Outcome,
+    Passport,
+    Severity,
+)
 from ustaad.passport import OdometerDrop, parts_of, review
 from ustaad.signals import Sample, evaluate, load_book, validate_book
 from ustaad.store.base import Store
@@ -24,6 +34,10 @@ from ustaad.store.factory import open_store
 from ustaad.voice import Voice, VoiceError
 
 MAX_AUDIO_BYTES = 10 * 1024 * 1024
+BOOKING_DAYS = 7
+MAX_OPEN_BOOKINGS = 50
+# No letters or digits that look or sound alike on the phone.
+CODE_LETTERS = "ACDEFHJKLMNPRTUVWXY34679"
 LABOUR_PER_HOUR = 700  # illustrative, in rupees
 TRIAGE_MIN_PROBABILITY = 0.12
 SEVERITY_ORDER: list[Severity] = ["plan", "soon", "stop"]
@@ -663,6 +677,157 @@ def assess(body: AssessIn, store: StoreDep, language: LanguageDep) -> AssessOut:
         for i, f in enumerate(faults)
     ]
     return result
+
+
+# --- cars on the way to a workshop -------------------------------------------
+
+
+class BookingIn(BaseModel):
+    workshop_id: str
+    variant_id: str
+    symptoms: list[str] = Field(default_factory=list, max_length=40)
+    dtcs: list[str] = Field(default_factory=list, max_length=40)
+    answers: list[Answer] = Field(default_factory=list, max_length=40)
+    passport_id: str | None = Field(default=None, max_length=64)
+
+
+class BookingOut(BaseModel):
+    """What the owner sees."""
+
+    id: str
+    code: str
+    workshop: str
+    car: str
+    status: BookingStatus
+    created_at: datetime
+
+
+class ExpectedFault(BaseModel):
+    name: str
+    probability: float
+    parts: list[str]
+
+
+class IncomingOut(BookingOut):
+    """What the workshop sees."""
+
+    variant_id: str
+    symptoms: list[str]
+    dtcs: list[str]
+    answers: list[Answer]
+    passport_id: str | None
+    high_voltage: bool
+    expected: list[ExpectedFault]
+
+
+def _booking_out(k: Knowledge, b: Booking) -> dict:
+    return {
+        "id": b.id,
+        "code": b.code,
+        "workshop": k.workshops[b.workshop_id].name,
+        "car": k.variants[b.variant_id].name,
+        "status": b.status,
+        "created_at": b.created_at,
+    }
+
+
+def _since() -> datetime:
+    return datetime.now(UTC) - timedelta(days=BOOKING_DAYS)
+
+
+@app.post("/bookings", status_code=201)
+def book(body: BookingIn, store: StoreDep) -> BookingOut:
+    """Tell a workshop that a car is coming. No name or phone number is asked."""
+    k = store.knowledge()
+    _require([body.workshop_id], k.workshops, "workshop")
+    _check_observations(
+        k,
+        Observations(
+            variant_id=body.variant_id,
+            symptoms=body.symptoms,
+            dtcs=body.dtcs,
+            answers=body.answers,
+        ),
+    )
+    checks = {a.check_id: a.result for a in body.answers if a.result != "skip"}
+    if not body.symptoms and not body.dtcs and "yes" not in checks.values():
+        raise HTTPException(422, "say what is wrong with the car first")
+    if body.passport_id and store.passport(body.passport_id) is None:
+        raise HTTPException(404, "this service passport does not exist")
+    waiting = store.open_bookings(body.workshop_id, _since())
+    if len(waiting) >= MAX_OPEN_BOOKINGS:
+        raise HTTPException(429, "this workshop has too many cars on the way")
+
+    used = {b.code for b in waiting}
+    while (code := "".join(choice(CODE_LETTERS) for _ in range(4))) in used:
+        pass
+    booking = Booking(
+        id=token_urlsafe(16),
+        code=code,
+        created_at=datetime.now(UTC),
+        checks=checks,
+        **body.model_dump(exclude={"answers"}),
+    )
+    store.add_booking(booking)
+    return BookingOut(**_booking_out(k, booking))
+
+
+@app.get("/bookings/{booking_id}")
+def get_booking(booking_id: str, store: StoreDep) -> BookingOut:
+    booking = store.booking(booking_id)
+    if booking is None:
+        raise HTTPException(404, "this booking does not exist")
+    return BookingOut(**_booking_out(store.knowledge(), booking))
+
+
+@app.get("/workshop/bookings")
+def incoming(
+    workshop: WorkshopDep, store: StoreDep, language: LanguageDep, lang: Lang = "en"
+) -> list[IncomingOut]:
+    """Cars on the way, with the parts they will probably need."""
+    k, evidence = store.knowledge(), store.evidence()
+    out = []
+    for b in store.open_bookings(workshop, _since()):
+        answers = [Answer(check_id=c, result=r) for c, r in b.checks.items()]
+        obs = Observations(
+            variant_id=b.variant_id, symptoms=b.symptoms, dtcs=b.dtcs, answers=answers
+        )
+        d = Engine(k, evidence).diagnose(obs)
+        likely = [c for c in d.candidates if c.probability >= TRIAGE_MIN_PROBABILITY][:2]
+        faults = [k.faults[c.fault_id] for c in likely]
+        names = language.localise([f.name for f in faults], lang)
+        out.append(
+            IncomingOut(
+                **_booking_out(k, b),
+                variant_id=b.variant_id,
+                symptoms=b.symptoms,
+                dtcs=b.dtcs,
+                answers=answers,
+                passport_id=b.passport_id,
+                high_voltage=any(f.hv for f in faults),
+                expected=[
+                    ExpectedFault(name=n, probability=c.probability, parts=parts_of(k, f))
+                    for n, c, f in zip(names, likely, faults, strict=True)
+                ],
+            )
+        )
+    return out
+
+
+class BookingUpdate(BaseModel):
+    status: BookingStatus
+
+
+@app.post("/workshop/bookings/{booking_id}")
+def update_booking(
+    booking_id: str, body: BookingUpdate, workshop: WorkshopDep, store: StoreDep
+) -> BookingOut:
+    booking = store.booking(booking_id)
+    if booking is None or booking.workshop_id != workshop:
+        raise HTTPException(404, "this booking does not exist")
+    store.set_booking_status(booking_id, body.status)
+    changed = booking.model_copy(update={"status": body.status})
+    return BookingOut(**_booking_out(store.knowledge(), changed))
 
 
 # --- manufacturer console ----------------------------------------------------

@@ -1,6 +1,6 @@
 "use client";
 
-import { BadgeCheck, Printer, TriangleAlert, Wrench } from "lucide-react";
+import { BadgeCheck, CircleHelp, Printer, TriangleAlert, Wrench } from "lucide-react";
 import Link from "next/link";
 import useSWR from "swr";
 
@@ -107,8 +107,15 @@ export function Passport({ id }: { id: string }) {
 
       <div className="mt-8 flex flex-wrap gap-3 print:hidden">
         <Link
-          href={nextJobLink(data.variant_id, data.id)}
+          href={`/owner?${new URLSearchParams({ car: data.variant_id, p: data.id })}`}
           className={cn(buttonVariants(), "h-12 px-5 text-base")}
+        >
+          <CircleHelp aria-hidden />
+          {t("passportProblem")}
+        </Link>
+        <Link
+          href={nextJobLink(data.variant_id, data.id)}
+          className={cn(buttonVariants({ variant: "outline" }), "h-12 px-5 text-base")}
         >
           <Wrench aria-hidden />
           {t("passportNewJob")}

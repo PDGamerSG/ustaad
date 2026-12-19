@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { LanguageSelect } from "@/components/language-select";
 import { MicButton } from "@/components/mic-button";
 import { SelectField } from "@/components/select-field";
+import { SendToWorkshop } from "@/components/send-to-workshop";
 import { severityIcon } from "@/components/severity";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCatalog } from "@/hooks/use-api";
@@ -271,6 +272,13 @@ function HandOver({
           {t("scanJob")}
         </span>
       </a>
+      <SendToWorkshop
+        className="mt-4"
+        variantId={carId}
+        symptoms={result.symptoms}
+        dtcs={result.dtcs}
+        answers={result.answers}
+      />
       {result.answers.length > 0 && (
         <p className="mt-3 text-muted-foreground">
           {t("carAnswered", { n: result.answers.length })}

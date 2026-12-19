@@ -9,6 +9,7 @@ import { SelectField } from "@/components/select-field";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { WarningLights } from "@/components/warning-lights";
+import { Incoming } from "@/components/workshop/incoming";
 import { useText } from "@/hooks/use-text";
 import { type Catalog, post, type Understanding } from "@/lib/api";
 import { useApp } from "@/lib/store";
@@ -173,6 +174,8 @@ export function Complaint({ catalog }: { catalog: Catalog }) {
             </ul>
           </section>
         )}
+
+        {!hasEvidence && <Incoming catalog={catalog} />}
       </div>
 
       <form

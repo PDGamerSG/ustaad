@@ -32,6 +32,8 @@ cd web && pnpm install && pnpm dev
 | `/workshop` | the mechanic |
 | `/car` | the driver, on the dashboard display |
 | `/owner` | the car owner |
+| `/passport/…` | the service record of one car, for the owner and the next buyer |
+| `/booking/…` | the owner, to see if the part is ready |
 | `/console` | the manufacturer |
 
 No keys are needed. Without them the app uses an in-memory graph, a built-in symptom matcher (English, Hindi, Tamil) and the browser's own speech.
@@ -71,6 +73,7 @@ On 6000 simulated cars: 89% right fault, 2% wrong, 9% sent to the hotline. A mec
 
 - Fault codes follow the public OBD-II standard. Symptoms, checks and repair steps are general automotive knowledge, not Renault service data. They need a review by a qualified technician before anyone uses them on a car.
 - The limits for car signals are general engineering values. The bridge was tested with an OBD-II emulator and a KUKSA broker, not in a real car.
+- Workshops book no real parts. "Part is ready" is a button that a person presses, and there is no link to a stock system yet.
 - Job history in the console is synthetic. One cluster is planted to show how the radar works.
 - Prices are illustrative.
 - Hindi and Tamil text needs a review by a native speaker.
@@ -83,6 +86,8 @@ api/ustaad/knowledge   seed graph (YAML)
 api/ustaad/store       Neo4j and in-memory stores
 api/ustaad/engine.py   diagnosis
 api/ustaad/signals.py  car signals to evidence
+api/ustaad/passport.py service record of one car
+api/ustaad/auth.py     workshop sign-in
 api/ustaad/insights.py emerging-fault radar
 api/ustaad/language.py understanding and translation
 api/ustaad/voice.py    speech
