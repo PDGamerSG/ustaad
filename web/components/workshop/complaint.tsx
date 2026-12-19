@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowRight, CloudCheck, Plus, X } from "lucide-react";
+import { ArrowRight, CloudCheck, GraduationCap, Plus, X } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -177,6 +178,15 @@ export function Complaint({ catalog }: { catalog: Catalog }) {
         )}
 
         {!hasEvidence && <Incoming catalog={catalog} />}
+        {!hasEvidence && (
+          <Link
+            href="/practice"
+            className="mt-8 inline-flex min-h-11 items-center gap-2 text-lg font-semibold text-dado underline underline-offset-4"
+          >
+            <GraduationCap className="size-5" aria-hidden />
+            {t("practiceTitle")}
+          </Link>
+        )}
         {!hasEvidence && <OfflineReady />}
       </div>
 
