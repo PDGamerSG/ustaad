@@ -22,7 +22,7 @@ Signal names follow the [COVESA Vehicle Signal Specification](https://github.com
 | Brake pad wear sensor | remove a wheel to look at the pads |
 | Highest and lowest cell voltage | read the cell values with a scan tool |
 
-In a simulation of 6000 cars, checks by hand go from 1.87 to 1.63 per car, with the same accuracy. The gain grows with each signal that the manufacturer adds.
+In a simulation of 6000 cars, checks by hand go from 1.86 to 1.59 per car, with the same accuracy. The gain grows with each signal that the manufacturer adds.
 
 ## Rules for the driver
 

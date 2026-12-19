@@ -23,6 +23,7 @@ LIMITS = [
     "SYMPTOM_LEAK",
     "DTC_LEAK",
     "CHECK_LEAK",
+    "CAR_CHECK_LEAK",
     "UNKNOWN_PRIOR",
     "UNKNOWN_SYMPTOM",
     "UNKNOWN_DTC",
@@ -144,7 +145,7 @@ def make_fixture() -> dict:
             if check is None:
                 break
             result = rng.choices(["yes", "no", "skip"], [4, 5, 1])[0]
-            obs.answers.append(Answer(check_id=check, result=result))
+            obs.answers.append(Answer(check_id=check, result=result, by_car=rng.random() < 0.2))
         d = diagnose(obs)
         jobs.append(
             {

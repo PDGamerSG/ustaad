@@ -79,7 +79,7 @@ Measure the engine on simulated cars:
 cd api && uv run python -m ustaad.evaluate
 ```
 
-On 6000 simulated cars: 89% right fault, 2% wrong, 9% sent to the hotline. A mechanic does 1.87 checks per car, or 1.63 when the car sends its signals. The cars are simulated from the same graph, so this tests the logic and not accuracy on real cars.
+On 6000 simulated cars: 89% right fault, 2% wrong, 9% sent to the hotline. A mechanic does 1.86 checks per car, or 1.59 when the car sends its signals. The cars are simulated from the same graph, so this tests the logic and not accuracy on real cars.
 
 ## What is real and what is not
 

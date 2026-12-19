@@ -170,7 +170,7 @@ def evaluate(
     answers: dict[str, Answer] = {}
     for r in sorted(hits, key=lambda r: r.answer == "yes"):  # a problem wins over "normal"
         if r.check:
-            answers[r.check] = Answer(check_id=r.check, result=r.answer)
+            answers[r.check] = Answer(check_id=r.check, result=r.answer, by_car=True)
     speed = rows[samples[-1].t].get("speed", 0) if samples else 0
     return CarEvidence(
         moving=isinstance(speed, int | float) and speed > 0.5,
