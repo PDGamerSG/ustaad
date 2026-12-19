@@ -5,8 +5,8 @@ services:
     environment:
       NEO4J_AUTH: neo4j/${LOCAL_NEO4J_PASSWORD:-ustaad-local}
     ports:
-      - "127.0.0.1:7474:7474"
-      - "127.0.0.1:7687:7687"
+      - "127.0.0.1:${NEO4J_HTTP_PORT:-7474}:7474"
+      - "127.0.0.1:${NEO4J_BOLT_PORT:-7687}:7687"
     volumes:
       - neo4j-data:/data
     healthcheck:
@@ -26,7 +26,7 @@ services:
       NEO4J_PASSWORD: ${LOCAL_NEO4J_PASSWORD:-ustaad-local}
       NEO4J_DATABASE: neo4j
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:${API_PORT:-8000}:8000"
     depends_on:
       neo4j:
         condition: service_healthy
@@ -36,7 +36,7 @@ services:
     environment:
       API_URL: http://api:8000
     ports:
-      - "3000:3000"
+      - "${WEB_PORT:-3000}:3000"
     depends_on:
       api:
         condition: service_healthy

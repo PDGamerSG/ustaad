@@ -9,10 +9,17 @@ const DATA = "ustaad-data-v1";
 const SHELL = "ustaad-shell-v1";
 const REFRESH_AFTER_MS = 60 * 60 * 1000;
 
-type Network = { offline: boolean; madeAt: string | null };
+type Network = { offline: boolean; madeAt: string | null; appKept: boolean };
 
-/** `madeAt` is the date of the data on this phone, or null if there is none yet. */
-export const useNetwork = create<Network>(() => ({ offline: false, madeAt: null }));
+/**
+ * `madeAt` is the date of the data on this phone, or null if there is none yet.
+ * `appKept` is true once the app itself can open without a network.
+ */
+export const useNetwork = create<Network>(() => ({
+  offline: false,
+  madeAt: null,
+  appKept: false,
+}));
 
 const engines = new Map<string, { bundle: Bundle; engine: OfflineEngine }>();
 const address = (lang: string) => `/api/offline?lang=${lang}`;
@@ -56,7 +63,9 @@ export async function keepApp(): Promise<void> {
     .filter((u) => u.origin === location.origin && u.pathname.startsWith("/_next/static/"))
     .map((u) => u.pathname);
   const shell = await caches.open(SHELL);
-  await Promise.allSettled(["/workshop", "/icon.svg", ...new Set(files)].map((f) => shell.add(f)));
+  await Promise.all(["/workshop", "/icon.svg", ...new Set(files)].map((f) => shell.add(f)));
+  await navigator.serviceWorker.ready;
+  useNetwork.setState({ appKept: true });
 }
 
 /** The answer to a failed API call, or undefined if this phone cannot give one. */
