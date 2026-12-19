@@ -15,10 +15,11 @@ Ideas are ranked by three questions. Does it use what Ustaad already knows? Does
 | Notices from the manufacturer | The radar showed a rising fault, but nobody could act on it. Now the manufacturer tells every mechanic what to look at, and sees if repairs get better |
 | Work without a network | More than 200 of Renault India's service points are mobile workshops, often far from a good signal |
 | Skill record and practice | India has fewer than 45,000 certified high-voltage technicians against a target of 200,000 by 2027 ([Marqstats](https://marqstats.com/insights/india-high-voltage-technician-shortage-asdc/)). Mechanics can show what they have repaired and train on faults that they have not met yet. The next step is to ask the skills council if such a record can count toward training |
+| Noise check | Many complaints are noises that are hard to describe. The phone names the type of noise and asks when it is heard, and that gives the engine one symptom. The sound stays on the phone |
 
 ## Build next
 
-1. **Noise matching.** Renault already matches noises against recordings in France and plans an in-car noise recorder ([Journal de l'Automobile](https://journalauto.com/constructeurs/pour-ses-diagnostics-renault-a-lia-fine/)). In Ustaad a sound would be one more piece of evidence for the engine. It needs recordings, which Renault has.
+1. **Noise matching against recordings.** The phone already names the type of a noise. Renault matches noises against recordings in France and plans an in-car noise recorder ([Journal de l'Automobile](https://journalauto.com/constructeurs/pour-ses-diagnostics-renault-a-lia-fine/)). With those recordings Ustaad could tell two similar noises apart.
 2. **Photo of the dashboard or the part.** A vision model reads the warning lights, or checks if a hose is split. Same rule as for speech: it may only pick symptoms and answers that exist in the graph.
 
 ## Good, but later

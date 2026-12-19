@@ -6,6 +6,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { MicButton } from "@/components/mic-button";
+import { NoiseCheck } from "@/components/noise-check";
 import { SelectField } from "@/components/select-field";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -132,6 +133,12 @@ export function Complaint({ catalog }: { catalog: Catalog }) {
               ? set({ symptoms: symptoms.filter((s) => s !== id) })
               : addEvidence([id], [])
           }
+        />
+
+        <NoiseCheck
+          className="mt-4"
+          known={variant?.symptoms ?? []}
+          onSymptom={(id) => addEvidence([id], [])}
         />
 
         <div className="mt-6 grid gap-4 sm:grid-cols-2">

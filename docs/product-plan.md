@@ -65,6 +65,13 @@ Repair steps come only from the graph. The language model translates, phrases qu
 - Hand-over to a workshop with the pre-diagnosis attached
 - Plain-language repair summary after the job
 
+### Noise check
+
+- The phone listens for five seconds and names the type of noise: a steady tone, a hum, a knock, a hiss or a grind. Then it asks when the noise is heard, because the same tone means brakes when braking and a leak when accelerating
+- The result is one symptom. It never names a fault by itself, and a physical check must still confirm the fault
+- If the noise is not clear, the app says so
+- The sound is not stored and not sent
+
 ### Skill record and practice
 
 - Each confirmed repair can count for the mechanic who did it. The record shows repairs by system and which faults are still new
