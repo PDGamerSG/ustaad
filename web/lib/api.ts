@@ -156,6 +156,28 @@ export type Incoming = Booking & {
   expected: { name: string; probability: number; parts: string[] }[];
 };
 
+export type FleetStatus = Severity | "quiet" | "new" | "ok";
+
+export type FleetCar = {
+  id: string;
+  label: string;
+  variant_id: string;
+  car: string;
+  passport_id: string;
+  status: FleetStatus;
+  since: string | null;
+  seen_at: string | null;
+  high_voltage: boolean;
+  signs: string[];
+  causes: { fault_id: string; name: string; explanation: string }[];
+  cost_low: number | null;
+  cost_high: number | null;
+  booking: Booking | null;
+};
+
+/** What needs a person comes first. */
+export type Fleet = { id: string; name: string; example: boolean; cars: FleetCar[] };
+
 export type Insights = {
   generated_at: string;
   jobs: number;

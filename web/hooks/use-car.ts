@@ -18,6 +18,7 @@ type Options = { variantId: string; scenario: Scenario | null; driving: boolean 
 /** Watches a car once a second. `scenario` is null for a real car behind the bridge. */
 export function useCar({ variantId, scenario, driving }: Options) {
   const lang = useApp((s) => s.lang);
+  const fleetKey = useApp((s) => s.fleetCar?.key ?? null);
   const [result, setResult] = useState<Assessment | null>(null);
   const [latest, setLatest] = useState<Sample["values"]>({});
   const [link, setLink] = useState<"waiting" | "on" | "off">("waiting");
@@ -71,6 +72,7 @@ export function useCar({ variantId, scenario, driving }: Options) {
             symptoms: spoken.current,
             trip: trip.current,
             lang,
+            fleet_key: fleetKey,
           });
           if (!alive) return;
           trip.current = answer.trip;
@@ -86,7 +88,7 @@ export function useCar({ variantId, scenario, driving }: Options) {
       alive = false;
       clearTimeout(timer);
     };
-  }, [nextWindow, variantId, lang]);
+  }, [nextWindow, variantId, lang, fleetKey]);
 
   const say = useCallback((symptoms: string[]) => {
     spoken.current = [...new Set([...spoken.current, ...symptoms])];

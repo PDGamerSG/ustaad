@@ -35,6 +35,10 @@ type State = Job & {
   /** The people of each workshop, kept so that jobs without a network also get a name. */
   crew: Record<string, Person[]>;
   mechanicId: string | null;
+  /** The board this person looks after. */
+  fleetId: string | null;
+  /** Set on the screen in a car that reports to a fleet. */
+  fleetCar: { key: string; fleet: string; label: string; variantId: string } | null;
   set: (values: Partial<Omit<State, "set">>) => void;
   addEvidence: (symptoms: string[], dtcs: string[]) => void;
   newJob: () => void;
@@ -66,6 +70,8 @@ export const useApp = create<State>()(
       workshopId: "ws-tn-2",
       crew: {},
       mechanicId: null,
+      fleetId: null,
+      fleetCar: null,
       set: (values) => set(values),
       addEvidence: (symptoms, dtcs) =>
         set((s) => ({

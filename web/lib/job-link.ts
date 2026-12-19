@@ -15,6 +15,11 @@ export function nextJobLink(car: string, passportId: string) {
   return `/workshop?${new URLSearchParams({ car, p: passportId })}`;
 }
 
+/** Connects a car to a fleet. The key is behind the #, so it does not reach any server log. */
+export const fleetCarLink = (key: string) => `${location.origin}/car#fleet=${key}`;
+
+export const fleetKeyFrom = (hash: string) => new URLSearchParams(hash.slice(1)).get("fleet");
+
 type Incoming = {
   car: string | null;
   symptoms: string[];

@@ -6,6 +6,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { FleetLine, JoinFleet } from "@/components/car/fleet-link";
 import { LanguageSelect } from "@/components/language-select";
 import { MicButton } from "@/components/mic-button";
 import { SelectField } from "@/components/select-field";
@@ -97,12 +98,14 @@ function Screen() {
           ) : (
             <>
               <Readings values={latest} />
+              <FleetLine carId={carId} />
               {result?.alert && <HandOver result={result} carId={carId} onClear={clear} />}
             </>
           )}
         </div>
       </div>
 
+      <JoinFleet />
       <section
         aria-label={t("demoControls")}
         className="grid gap-3 bg-background px-5 py-4 text-foreground sm:grid-cols-[1.4fr_1fr_1fr_auto] sm:items-end sm:px-8"
