@@ -6,11 +6,12 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 from uuid import uuid4
 
-from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import AfterValidator, BaseModel, Field
 
 from ustaad import insights
+from ustaad.auth import TOKEN_SECONDS, Auth, TooManyAttempts
 from ustaad.config import get_settings
 from ustaad.engine import Answer, Diagnosis, Engine, Observations
 from ustaad.language import LANGUAGES, Language, Understanding
@@ -33,6 +34,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     validate_book(load_book(), app.state.store.knowledge())
     app.state.language = Language(settings)
     app.state.voice = Voice(settings)
+    app.state.auth = Auth(settings)
     yield
     app.state.store.close()
 
@@ -61,6 +63,25 @@ def get_voice(request: Request) -> Voice:
 StoreDep = Annotated[Store, Depends(get_store)]
 LanguageDep = Annotated[Language, Depends(get_language)]
 VoiceDep = Annotated[Voice, Depends(get_voice)]
+
+
+def get_auth(request: Request) -> Auth:
+    return request.app.state.auth
+
+
+AuthDep = Annotated[Auth, Depends(get_auth)]
+
+
+def signed_in_workshop(
+    auth: AuthDep, store: StoreDep, authorization: Annotated[str, Header()] = ""
+) -> str:
+    workshop = auth.workshop(authorization.removeprefix("Bearer "))
+    if workshop is None or workshop not in store.knowledge().workshops:
+        raise HTTPException(401, "sign in as a workshop first")
+    return workshop
+
+
+WorkshopDep = Annotated[str, Depends(signed_in_workshop)]
 
 
 def _known_language(lang: str) -> str:
@@ -98,7 +119,7 @@ def _fault_of_variant(k: Knowledge, variant_id: str, fault_id: str) -> Fault:
 
 
 @app.get("/health")
-def health(store: StoreDep, language: LanguageDep, voice: VoiceDep) -> dict:
+def health(store: StoreDep, language: LanguageDep, voice: VoiceDep, auth: AuthDep) -> dict:
     return {
         "status": "ok",
         "store": store.name,
@@ -106,6 +127,7 @@ def health(store: StoreDep, language: LanguageDep, voice: VoiceDep) -> dict:
         "can_translate": language.can_translate,
         "can_listen": voice.can_listen,
         "can_speak": voice.can_speak,
+        "demo_sign_in": auth.is_demo,
     }
 
 
@@ -308,12 +330,42 @@ def repair(body: RepairIn, store: StoreDep, language: LanguageDep) -> RepairOut:
     )
 
 
+# --- workshop sign-in --------------------------------------------------------
+
+
+class SignInIn(BaseModel):
+    workshop_id: str
+    code: str = Field(min_length=1, max_length=64)
+
+
+class SignInOut(BaseModel):
+    token: str
+    workshop_id: str
+    seconds: int
+
+
+@app.post("/workshop/sign-in")
+def sign_in(body: SignInIn, store: StoreDep, auth: AuthDep) -> SignInOut:
+    _require([body.workshop_id], store.knowledge().workshops, "workshop")
+    try:
+        token = auth.sign_in(body.workshop_id, body.code)
+    except TooManyAttempts as error:
+        raise HTTPException(429, "too many wrong codes, wait a minute") from error
+    if token is None:
+        raise HTTPException(401, "the code is wrong")
+    return SignInOut(token=token, workshop_id=body.workshop_id, seconds=TOKEN_SECONDS)
+
+
+@app.get("/workshop/me")
+def me(workshop: WorkshopDep) -> dict:
+    return {"workshop_id": workshop}
+
+
 # --- closing a job -----------------------------------------------------------
 
 
 class CaseIn(BaseModel):
     variant_id: str
-    workshop_id: str
     symptoms: list[str] = Field(default_factory=list, max_length=40)
     dtcs: list[str] = Field(default_factory=list, max_length=40)
     fault_id: str | None = None
@@ -328,17 +380,22 @@ class CaseOut(BaseModel):
 
 
 @app.post("/cases", status_code=201)
-def close_case(body: CaseIn, store: StoreDep) -> CaseOut:
+def close_case(body: CaseIn, store: StoreDep, workshop: WorkshopDep) -> CaseOut:
     k = store.knowledge()
     _require([body.variant_id], k.variants, "variant")
-    _require([body.workshop_id], k.workshops, "workshop")
     _require(body.symptoms, k.symptoms, "symptom")
     _require(body.dtcs, k.dtcs, "fault code")
     if body.fault_id:
         _fault_of_variant(k, body.variant_id, body.fault_id)
     elif body.outcome != "handover":
         raise HTTPException(422, "fault_id is needed unless the job goes to the hotline")
-    case = Case(id=str(uuid4()), closed_at=datetime.now(UTC), source="live", **body.model_dump())
+    case = Case(
+        id=str(uuid4()),
+        workshop_id=workshop,
+        closed_at=datetime.now(UTC),
+        source="live",
+        **body.model_dump(),
+    )
     store.add_cases([case])
     count = store.evidence().variant_fault.get(body.variant_id, {}).get(body.fault_id or "", 0)
     return CaseOut(id=case.id, fixed_before=count)

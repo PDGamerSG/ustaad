@@ -8,6 +8,7 @@ export type Health = {
   can_translate: boolean;
   can_listen: boolean;
   can_speak: boolean;
+  demo_sign_in: boolean;
 };
 
 export type Catalog = {
@@ -19,6 +20,8 @@ export type Catalog = {
   workshops: { id: string; name: string; region: string; kind: string }[];
   regions: { id: string; name: string }[];
 };
+
+export type Session = { workshop_id: string | null };
 
 export type Understanding = { symptoms: string[]; dtcs: string[]; source: string };
 
