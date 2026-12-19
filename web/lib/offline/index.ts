@@ -88,6 +88,8 @@ export async function answerOffline(path: string, body?: unknown): Promise<unkno
   const loaded = await load(asked ?? lastLanguage());
   if (!loaded) return undefined;
   switch (url.pathname) {
+    case "/offline":
+      return loaded.bundle;
     case "/catalog":
       return loaded.bundle.catalog;
     case "/understand":
