@@ -87,6 +87,16 @@ def test_triage_tells_the_owner_to_stop(client):
     assert 0 < r["cost_low"] <= r["cost_high"]
 
 
+def test_triage_from_a_tapped_warning_light(client):
+    ask = {"variant_id": "kwid-10", "symptoms": ["oil_light"]}
+    r = client.post("/triage", json=ask).json()
+    assert r["urgency"] == "stop"
+    assert r["causes"][0]["fault_id"] == "engine_oil_low"
+    more = client.post("/triage", json={**ask, "text": "engine overheating"}).json()
+    assert set(more["symptoms"]) == {"oil_light", "overheating"}
+    assert not client.post("/triage", json={"variant_id": "kwid-10"}).json()["understood"]
+
+
 def test_triage_admits_when_it_does_not_understand(client):
     r = client.post("/triage", json={"text": "hello there", "variant_id": "kwid-10"}).json()
     assert not r["understood"]

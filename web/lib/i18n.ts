@@ -111,6 +111,13 @@ const en = {
   simReal: "Real car through the bridge",
   simStop: "Stop the car",
   simDrive: "Drive off",
+  lightsTitle: "Which light is on? Tap it",
+  lightEngine: "Engine",
+  lightOil: "Oil",
+  lightHeat: "Too hot",
+  lightBattery: "Battery",
+  lightTyre: "Tyre",
+  lightTurtle: "Low power",
 };
 
 export type Key = keyof typeof en;
@@ -223,6 +230,13 @@ const hi: Record<Key, string> = {
   simReal: "ब्रिज से असली गाड़ी",
   simStop: "गाड़ी रोकें",
   simDrive: "गाड़ी चलाएँ",
+  lightsTitle: "कौन सी लाइट जल रही है? उसे दबाइए",
+  lightEngine: "इंजन",
+  lightOil: "ऑयल",
+  lightHeat: "ज़्यादा गरम",
+  lightBattery: "बैटरी",
+  lightTyre: "टायर",
+  lightTurtle: "कम पावर",
 };
 
 const ta: Record<Key, string> = {
@@ -333,6 +347,13 @@ const ta: Record<Key, string> = {
   simReal: "பிரிட்ஜ் வழியாக உண்மையான வண்டி",
   simStop: "வண்டியை நிறுத்து",
   simDrive: "வண்டியை ஓட்டு",
+  lightsTitle: "எந்த லைட் எரிகிறது? அதைத் தட்டுங்கள்",
+  lightEngine: "இன்ஜின்",
+  lightOil: "ஆயில்",
+  lightHeat: "அதிக சூடு",
+  lightBattery: "பேட்டரி",
+  lightTyre: "டயர்",
+  lightTurtle: "குறைந்த பவர்",
 };
 
 const screens: Record<string, Record<Key, string>> = { en, hi, ta };
