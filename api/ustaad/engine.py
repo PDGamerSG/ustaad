@@ -19,6 +19,7 @@ UNKNOWN = "unknown"
 
 # How many field cases weigh as much as the seed value.
 PRIOR_STRENGTH = 30
+VARIANT_STRENGTH = 100
 LINK_STRENGTH = 20
 
 # Probability of seeing evidence that the graph does not link to the fault.
@@ -81,15 +82,27 @@ class Engine:
     # --- probabilities ---------------------------------------------------
 
     def _priors(self, variant_id: str, faults: list[Fault]) -> dict[str, float]:
+        """How common each fault is on this car.
+
+        Three levels, each one the starting point of the next: the seed, all other cars
+        that can have the fault, then this car. A fault that was seen only once on this car by
+        chance keeps the weight that it has on similar cars.
+        """
         total_rate = sum(f.rate for f in faults)
-        seen = self.e.variant_fault.get(variant_id, {})
-        total_seen = sum(seen.get(f.id, 0) for f in faults)
-        return {
-            f.id: (1 - UNKNOWN_PRIOR)
-            * (PRIOR_STRENGTH * f.rate / total_rate + seen.get(f.id, 0))
-            / (PRIOR_STRENGTH + total_seen)
-            for f in faults
-        }
+        jobs = {v: sum(counts.values()) for v, counts in self.e.variant_fault.items()}
+        here = self.e.variant_fault.get(variant_id, {})
+        priors = {}
+        for f in faults:
+            others = [v for v in jobs if v != variant_id and f.applies in self.k.variants[v].tags]
+            cases = sum(self.e.variant_fault[v].get(f.id, 0) for v in others)
+            similar = (PRIOR_STRENGTH * f.rate / total_rate + cases) / (
+                PRIOR_STRENGTH + sum(jobs[v] for v in others)
+            )
+            priors[f.id] = (VARIANT_STRENGTH * similar + here.get(f.id, 0)) / (
+                VARIANT_STRENGTH + jobs.get(variant_id, 0)
+            )
+        total = sum(priors.values())
+        return {f: (1 - UNKNOWN_PRIOR) * p / total for f, p in priors.items()}
 
     def _link(self, fault: Fault, kind: Literal["symptom", "dtc"], key: str) -> float:
         """Probability of this symptom or code under the fault, seed blended with field data."""

@@ -101,3 +101,39 @@ def test_simulated_cars():
     assert score.correct / score.cars > 0.85
     assert score.wrong / score.cars < 0.08
     assert score.average_checks < 5
+
+
+def counts(**by_variant) -> Evidence:
+    """Evidence with only fault counts, for example kwid_10={"battery_weak": 22}."""
+    variant_fault = {v.replace("_", "-"): c for v, c in by_variant.items()}
+    fault: dict[str, int] = {}
+    for c in variant_fault.values():
+        for f, n in c.items():
+            fault[f] = fault.get(f, 0) + n
+    return Evidence(variant_fault=variant_fault, fault=fault)
+
+
+def test_one_unlucky_count_does_not_hide_a_fault():
+    """Similar cars show that the alternator fails, even if this car saw it only once."""
+    here = {"battery_weak": 22, "alternator_failed": 1, "spark_plug_worn": 300}
+    similar = {"battery_weak": 22, "alternator_failed": 12, "spark_plug_worn": 300}
+    alone = Engine(K, counts(kwid_10=here))
+    shared = Engine(K, counts(kwid_10=here, triber_10=similar, kiger_10=similar))
+    o = obs("kwid-10", ["battery_light"])
+    assert shared.posterior(o)["alternator_failed"] > alone.posterior(o)["alternator_failed"]
+
+
+def test_a_fault_of_one_car_is_learned_for_that_car():
+    normal = {"spark_plug_worn": 100, "boost_hose_leak": 3}
+    rising = {"spark_plug_worn": 100, "boost_hose_leak": 40}
+    e = Engine(K, counts(duster_13t=normal, kiger_10t=rising))
+    leak = {v: e._priors(v, K.faults_for(v))["boost_hose_leak"] for v in e.e.variant_fault}
+    seed = Engine(K, Evidence())._priors("kiger-10t", K.faults_for("kiger-10t"))
+    assert leak["kiger-10t"] > 2 * seed["boost_hose_leak"]
+    assert leak["kiger-10t"] > leak["duster-13t"]
+
+
+def test_priors_add_up():
+    e = Engine(K, counts(kwid_10={"battery_weak": 5}))
+    for v in K.variants:
+        assert sum(e._priors(v, K.faults_for(v)).values()) == pytest.approx(0.97)
