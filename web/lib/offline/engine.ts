@@ -394,6 +394,6 @@ function contains(text: string, word: string): boolean {
     return text.includes(phrase);
   }
   const escaped = phrase.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
-  const end = phrase.length <= 5 ? "(?![\\p{L}\\p{N}_])" : "";
-  return new RegExp(`(?<![\\p{L}\\p{N}_])${escaped}${end}`, "u").test(text);
+  const end = phrase.length <= 5 ? "\\b" : "";
+  return new RegExp(`\\b${escaped}${end}`).test(text);
 }

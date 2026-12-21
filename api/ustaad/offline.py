@@ -155,6 +155,7 @@ SAYINGS = [
     "brakes are not working, pedal goes to the floor",
     "strong petrol smell and smoke from the bonnet",
     "डैशबोर्ड से जलने की बू आ रही है",
+    "गाड़ी मेंmisfireहै कोडP0299नहीं",
 ]
 
 
