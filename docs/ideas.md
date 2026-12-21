@@ -6,7 +6,7 @@ Ideas are ranked by three questions. Does it use what Ustaad already knows? Does
 
 | Idea | Why |
 | --- | --- |
-| The car answers its own checks | No product we found lets the car's data shorten the mechanic's work. This is the main new point of the pitch |
+| The car answers its own checks | The car's data shortens the mechanic's work. Others read live car data too ([research](research.md#4-the-market-gap)). The new part is the full chain from the car to the workshop to the manufacturer |
 | In-car alert with one action | Mahindra and Tesla already sell in-car assistants in India ([Autocar India](https://www.autocarindia.com/car-news/all-mahindra-born-evs-to-get-google-gemini-by-january-2027-440590)). Those talk. Ustaad diagnoses and hands over to a workshop |
 | Monsoon case: water in the engine | Monsoon claim size rose about 33% between 2023 and 2025, and about 80% of owners have no engine cover ([The Hans India](https://thehansindia.com/business/rain-risk-repair-33-surge-in-claims-80-lack-engine-cover-non-metros-hit-hard-995773)). Restarting a wet engine causes the damage, so "do not start" at the right moment saves a car |
 | Tap the warning light | Works without reading, talking or a network key |

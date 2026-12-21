@@ -29,8 +29,8 @@ Three facts make this worse each year:
 3. The diagnosis engine ranks fault modes from the graph: prior probability from past cases on that variant, multiplied by how strongly each reported symptom and code points to each fault.
 4. The engine picks the check that would split the remaining candidates best (highest expected information gain) and asks it aloud: "Is there white smoke at start-up?" The technician answers. Ranking updates. This repeats until one fault is clear.
 5. Ustaad reads out the repair procedure from the graph: steps, tools, labour time, the genuine part, and a remanufactured alternative with its price. For high-voltage work it will not show the steps until the isolation checks are confirmed.
-6. The technician closes the job as fixed or not fixed. The case is written to the graph. Priors shift. The next technician with the same car gets a better answer.
-7. Across thousands of cases, the console shows the manufacturer which symptom and component pairs are rising for a given model, build period or region.
+6. The technician closes the job as fixed or not fixed. The case is written to the graph. Priors shift, unless the car comes back within 30 days with the same trouble: then the repair did not hold and it does not count. The next technician with the same car gets a better answer.
+7. Across thousands of cases, the console shows the manufacturer which faults are rising on a given model, and in which region. This works on the planted demo data. On real complaints it is [not proven yet](evidence.md#the-fault-radar-on-real-history-not-proven).
 
 ### Design rule: the graph decides, the language model talks
 
@@ -206,7 +206,7 @@ Each step lands as its own pull request.
 | Risk | Answer |
 | --- | --- |
 | Wrong advice on a safety-critical repair | Steps come only from the graph; safety gate for high-voltage work; hand-over to hotline when confidence is low |
-| Seed data is not manufacturer data | Stated openly; the pilot replaces it; the engine does not change |
+| Seed data is not manufacturer data | Stated openly; tested on 4304 real complaints; the pilot replaces it; the engine does not change |
 | Speech recognition fails in a noisy workshop | Three speech providers in a chain; text entry always available; checks are yes or no questions |
 | Technicians do not adopt it | Voice-first and hands-free; shorter jobs mean more jobs per day |
 | Manufacturer data confidentiality | One graph per manufacturer; no cross-brand sharing |
