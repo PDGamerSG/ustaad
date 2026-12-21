@@ -104,11 +104,12 @@ On 6000 simulated cars: 89% right fault, 2% wrong, 9% sent to the hotline. A mec
 
 ### Safety
 
-Three rules keep this safe:
+Four rules keep this safe:
 
 - **A second danger stays visible.** If the found fault does not explain a sign such as a soft brake pedal, Ustaad says so in red and makes it the next job on the same car.
 - **The engine stays off when it must.** After deep water or with an oil warning, checks that run the engine wait until the air filter or the dipstick is seen.
 - **Learning never lowers a warning.** Closed jobs change which fault is likely. They can raise the urgency for a driver, never lower it.
+- **Only repairs that hold teach.** If a car comes back within 30 days with a sign that the repaired fault explains, the first job does not count as fixed and the graph does not learn from it.
 
 ## What is real and what is not
 
@@ -132,6 +133,7 @@ api/ustaad/store       Neo4j and in-memory stores
 api/ustaad/engine.py   diagnosis
 api/ustaad/signals.py  car signals to evidence
 api/ustaad/passport.py service record of one car
+api/ustaad/comebacks.py repairs that did not hold
 api/ustaad/recalls.py  recalls that are still open on a car
 api/ustaad/fleet.py    state of the cars of a fleet
 api/ustaad/skills.py   skill record of one mechanic

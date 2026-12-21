@@ -4,6 +4,7 @@ from collections import Counter, defaultdict
 from datetime import datetime
 from threading import Lock
 
+from ustaad.comebacks import came_back
 from ustaad.knowledge import load_seed
 from ustaad.models import (
     Booking,
@@ -21,13 +22,14 @@ from ustaad.models import (
 )
 
 
-def count_evidence(cases: list[Case]) -> Evidence:
+def count_evidence(k: Knowledge, cases: list[Case]) -> Evidence:
+    failed = came_back(k, cases)
     variant_fault: dict[str, Counter] = defaultdict(Counter)
     fault: Counter = Counter()
     fault_symptom: dict[str, Counter] = defaultdict(Counter)
     fault_dtc: dict[str, Counter] = defaultdict(Counter)
     for c in cases:
-        if c.outcome != "fixed" or c.fault_id is None:
+        if c.outcome != "fixed" or c.fault_id is None or c.id in failed:
             continue
         variant_fault[c.variant_id][c.fault_id] += 1
         fault[c.fault_id] += 1
@@ -64,7 +66,7 @@ class MemoryStore:
     def evidence(self) -> Evidence:
         with self._lock:
             if self._evidence is None:
-                self._evidence = count_evidence(list(self._cases.values()))
+                self._evidence = count_evidence(self._knowledge, list(self._cases.values()))
             return self._evidence
 
     def add_cases(self, cases: list[Case]) -> None:

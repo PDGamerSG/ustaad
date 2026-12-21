@@ -239,7 +239,7 @@ class RecallResult(BaseModel):
 
 
 class Evidence(BaseModel):
-    """Counts from jobs that were confirmed as fixed."""
+    """Counts from repairs that were confirmed and that held."""
 
     variant_fault: dict[str, dict[str, int]] = Field(default_factory=dict)
     fault: dict[str, int] = Field(default_factory=dict)

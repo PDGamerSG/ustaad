@@ -6,6 +6,7 @@ from math import comb
 
 from pydantic import BaseModel
 
+from ustaad.comebacks import came_back
 from ustaad.models import Case, Knowledge
 
 WINDOW_DAYS = 84
@@ -47,6 +48,8 @@ class Insights(BaseModel):
     jobs: int
     demo_jobs: int
     fixed_rate: float
+    """Closed as fixed, and the car did not come back with the same trouble."""
+    came_back: int
     handover_rate: float
     average_minutes: float
     weeks: list[Week]
@@ -110,13 +113,15 @@ def find_clusters(k: Knowledge, cases: list[Case], now: datetime) -> list[Cluste
 def build(k: Knowledge, cases: list[Case], now: datetime) -> Insights:
     """`cases` must cover the last WINDOW_DAYS days."""
     total = len(cases)
-    fixed = sum(c.outcome == "fixed" for c in cases)
+    failed = came_back(k, cases)
+    held = [c for c in cases if c.outcome == "fixed" and c.id not in failed]
+    held_ids = {c.id for c in held}
 
     weeks = []
     for n in range(WINDOW_DAYS // 7, 0, -1):
         start = now - timedelta(days=7 * n)
         week = [c for c in cases if start <= c.closed_at < start + timedelta(days=7)]
-        rate = sum(c.outcome == "fixed" for c in week) / len(week) if week else None
+        rate = sum(c.id in held_ids for c in week) / len(week) if week else None
         weeks.append(Week(start=start, jobs=len(week), fixed_rate=rate and round(rate, 3)))
 
     demand: dict[str, Counter] = defaultdict(Counter)
@@ -132,7 +137,8 @@ def build(k: Knowledge, cases: list[Case], now: datetime) -> Insights:
     return Insights(
         jobs=total,
         demo_jobs=sum(c.source == "demo" for c in cases),
-        fixed_rate=round(fixed / total, 3) if total else 0,
+        fixed_rate=round(len(held) / total, 3) if total else 0,
+        came_back=len(failed),
         handover_rate=round(sum(c.outcome == "handover" for c in cases) / total, 3) if total else 0,
         average_minutes=round(sum(c.minutes for c in cases) / total, 1) if total else 0,
         weeks=weeks,
