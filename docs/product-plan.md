@@ -24,7 +24,7 @@ Three facts make this worse each year:
 
 ## 3. How it works
 
-1. The technician picks the car (model, variant, year, odometer) and describes the complaint by voice, in any supported Indian language. Fault codes are added from a scan tool or typed in.
+1. The technician picks the car (model and variant) and describes the complaint by voice, in any supported Indian language. Fault codes are added from a scan tool or typed in.
 2. Speech becomes text (Sarvam, with Gnani and the browser as fallbacks). A language model maps the words to symptom nodes in the knowledge graph. It does not diagnose.
 3. The diagnosis engine ranks fault modes from the graph: prior probability from past cases on that variant, multiplied by how strongly each reported symptom and code points to each fault.
 4. The engine picks the check that would split the remaining candidates best (highest expected information gain) and asks it aloud: "Is there white smoke at start-up?" The technician answers. Ranking updates. This repeats until one fault is clear.

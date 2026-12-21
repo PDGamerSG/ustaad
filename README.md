@@ -82,7 +82,13 @@ Measure the engine on simulated cars:
 cd api && uv run python -m ustaad.evaluate
 ```
 
-On 6000 simulated cars: 89% right fault, 2% wrong, 9% sent to the hotline. A mechanic does 1.86 checks per car, or 1.59 when the car sends its signals. The cars are simulated from the same graph, so this tests the logic and not accuracy on real cars.
+On 6000 simulated cars: 88% right fault, 2% wrong, 9% sent to the hotline. A mechanic does 1.95 checks per car, or 1.71 when the car sends its signals. The cars are simulated from the same graph and have one fault each, so this tests the logic and not accuracy on real cars.
+
+Three rules keep this safe:
+
+- **A second danger stays visible.** If the found fault does not explain a sign such as a soft brake pedal, Ustaad says so in red and makes it the next job on the same car.
+- **The engine stays off when it must.** After deep water or with an oil warning, checks that run the engine wait until the air filter or the dipstick is seen.
+- **Learning never lowers a warning.** Closed jobs change which fault is likely. They can raise the urgency for a driver, never lower it.
 
 ## What is real and what is not
 

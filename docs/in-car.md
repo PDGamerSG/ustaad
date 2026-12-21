@@ -22,14 +22,15 @@ Signal names follow the [COVESA Vehicle Signal Specification](https://github.com
 | Brake pad wear sensor | remove a wheel to look at the pads |
 | Highest and lowest cell voltage | read the cell values with a scan tool |
 
-In a simulation of 6000 cars, checks by hand go from 1.86 to 1.59 per car, with the same accuracy. The gain grows with each signal that the manufacturer adds.
+In a simulation of 6000 cars, checks by hand go from 1.95 to 1.71 per car, with the same accuracy. The gain grows with each signal that the manufacturer adds.
 
 ## Rules for the driver
 
 1. **Moving:** one headline and one action, read aloud. The API leaves out causes and details while the speed is above zero, so a screen cannot show them by mistake.
 2. **Parked:** details, readings and the QR code.
 3. **Advice fits the fault.** A hot engine means stop. A battery that does not charge means keep going to a workshop, because the car may not start again.
-4. **Calm by default.** A rule must hold for a set time without a gap in the data before the driver hears anything.
+4. **Calm by default.** A rule for a value that can jump, such as temperature or voltage, must hold for a set time without a gap in the data before the driver hears anything. A worn brake pad and a stored fault code are shown at once.
+5. **No data is not good news.** If the link to the car is lost, the screen says so. A car that sends no speed counts as moving.
 
 ## Try it
 
@@ -73,4 +74,4 @@ ISO 17978 (SOVD), the new standard for diagnostics over a web-style interface, w
 - Set the limits in `signals.yaml` for each variant with the manufacturer. The current values are general engineering values.
 - Test with real cars, including false alarms over long drives.
 - Run a driver distraction study for the spoken alerts.
-- Run the rules on the car itself, so that alerts work without a network. The rule code has no outside dependency, which makes that move simple.
+- Run the rules on the car itself, so that alerts work without a network. The rule code is small and has no state, which makes that move simple.
