@@ -387,13 +387,42 @@ function clearText(text: string): string {
     .replace(/[\s-]+/g, " ");
 }
 
+const NEGATIVE = String.raw`(?:not|no|never|without|none|\w+n't)`;
+const FILLER =
+  "(?:a|any|the|this|have|has|had|see|seen|get|got|hear|feel|notice|on|of|sign|signs)";
+/** Text that ends like this takes back the English words after it: "there is no ...". */
+const DENIED = new RegExp(String.raw`(?:^|[^\w'])${NEGATIVE}(?: ${FILLER}){0,4} $`);
+
+/** "a ~ b" allows up to three words between a and b. The rules are those of the API. */
+function english(phrase: string): RegExp {
+  const space = String.raw`[^\w.!?;]+`;
+  const gap = String.raw`\w*${space}(?:(?!${NEGATIVE}\b)[\w']+${space}){0,3}`;
+  const parts = phrase.split(" ~ ").map((p) => p.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&"));
+  return new RegExp(`\\b${parts.join(gap)}${phrase.length <= 5 ? "\\b" : ""}`, "g");
+}
+
+type Prepared = { parts: string[]; pattern: RegExp | null };
+const prepared = new Map<string, Prepared>();
+
+function prepare(word: string): Prepared {
+  const known = prepared.get(word);
+  if (known) return known;
+  const phrase = clearText(word);
+  const made = /[^\x00-\x7f]/.test(phrase)
+    ? {
+        parts: [/^[\u0b80-\u0bff]/.test(phrase) ? phrase.replace(/[\u0bbe-\u0bcd]+$/, "") : phrase],
+        pattern: null,
+      }
+    : { parts: phrase.split(" ~ "), pattern: english(phrase) };
+  prepared.set(word, made);
+  return made;
+}
+
 function contains(text: string, word: string): boolean {
-  let phrase = clearText(word);
-  if (/[^\x00-\x7f]/.test(phrase)) {
-    if (/^[\u0b80-\u0bff]/.test(phrase)) phrase = phrase.replace(/[\u0bbe-\u0bcd]+$/, "");
-    return text.includes(phrase);
-  }
-  const escaped = phrase.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
-  const end = phrase.length <= 5 ? "\\b" : "";
-  return new RegExp(`\\b${escaped}${end}`).test(text);
+  const { parts, pattern } = prepare(word);
+  if (!parts.every((p) => text.includes(p))) return false;
+  if (!pattern) return true;
+  return [...text.matchAll(pattern)].some(
+    (m) => !DENIED.test(text.slice(Math.max(0, m.index - 60), m.index)),
+  );
 }

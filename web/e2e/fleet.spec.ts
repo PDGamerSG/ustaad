@@ -11,7 +11,7 @@ test("a fleet sees a weak car and sends it to a workshop", async ({ page }) => {
   const board = page.url();
   await button(page, "Add a car").click();
   await page.getByLabel("Name or number of the car").fill("Cab 7");
-  await choose(page, "Car", "Kwid 1.0");
+  await choose(page, "Car", /^Kwid 1\.0 petrol$/);
   await page.getByRole("button", { name: "Add", exact: true }).click();
   const link = await page.getByRole("link", { name: "Open the in-car screen" }).getAttribute("href");
 

@@ -13,6 +13,7 @@ import time
 import unicodedata
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
 from typing import Literal
 
 import anthropic
@@ -95,17 +96,49 @@ def _normalise(text: str) -> str:
     return re.sub(r"[\s\-]+", " ", unicodedata.normalize("NFC", text))
 
 
-def _contains(text: str, phrase: str) -> bool:
-    phrase = _normalise(phrase)
-    if not phrase.isascii():
-        if "\u0b80" <= phrase[0] <= "\u0bff":
-            # Tamil endings change the last vowel sign, so compare without it.
-            phrase = phrase.rstrip(TAMIL_SIGNS)
-        return phrase in text
-    # Short words must match in full ("ac" is not in "back"). Longer ones match as a
-    # prefix, so that "vibrat" finds "vibrates" and "vibration".
+NEGATIVE = r"(?:not|no|never|without|none|\w+n't)"
+FILLER = r"(?:a|any|the|this|have|has|had|see|seen|get|got|hear|feel|notice|on|of|sign|signs)"
+DENIED = re.compile(rf"(?:^|[^\w']){NEGATIVE}(?: {FILLER}){{0,4}} $", re.ASCII)
+"""Text that ends like this takes back the English words after it: "there is no ...". """
+
+
+def _english(phrase: str) -> re.Pattern[str]:
+    """Short phrases must match in full ("ac" is not in "back"). Longer ones match as a
+    prefix, so that "vibrat" finds "vibrates" and "vibration". "a ~ b" allows up to three
+    words between a and b, in the same sentence and without a "not" between them."""
+    space = r"[^\w.!?;]+"
+    gap = rf"\w*{space}(?:(?!{NEGATIVE}\b)[\w']+{space}){{0,3}}"
+    parts = [re.escape(part) for part in phrase.split(" ~ ")]
     end = r"\b" if len(phrase) <= 5 else ""
-    return re.search(rf"\b{re.escape(phrase)}{end}", text, re.ASCII) is not None
+    return re.compile(rf"\b{gap.join(parts)}{end}", re.ASCII)
+
+
+@lru_cache(maxsize=10_000)
+def _prepare(phrase: str) -> tuple[list[str], re.Pattern[str] | None]:
+    """Text that must be there, and for English a pattern to confirm it."""
+    phrase = _normalise(phrase)
+    if phrase.isascii():
+        return phrase.split(" ~ "), _english(phrase)
+    if "\u0b80" <= phrase[0] <= "\u0bff":
+        # Tamil endings change the last vowel sign, so compare without it.
+        phrase = phrase.rstrip(TAMIL_SIGNS)
+    return [phrase], None
+
+
+def _contains(text: str, phrase: str) -> bool:
+    parts, pattern = _prepare(phrase)
+    if not all(part in text for part in parts):
+        return False
+    if pattern is None:
+        return True
+    return any(
+        not DENIED.search(text[max(0, m.start() - 60) : m.start()]) for m in pattern.finditer(text)
+    )
+
+
+@lru_cache(maxsize=10_000)
+def _name(name: str) -> str:
+    return _normalise(name)
 
 
 def match_symptoms(text: str, knowledge: Knowledge, variant_id: str) -> list[str]:
@@ -113,7 +146,7 @@ def match_symptoms(text: str, knowledge: Knowledge, variant_id: str) -> list[str
     return [
         s.id
         for s in knowledge.symptoms_for(variant_id)
-        if any(_normalise(name) in text for name in s.name.values())
+        if any(_name(name) in text for name in s.name.values())
         or any(_contains(text, w) for words in s.words.values() for w in words)
     ]
 

@@ -3,7 +3,7 @@ import { expect, type Page } from "@playwright/test";
 export const button = (page: Page, name: string | RegExp) =>
   page.getByRole("button", { name }).first();
 
-export async function choose(page: Page, field: string, option: string) {
+export async function choose(page: Page, field: string, option: string | RegExp) {
   await page.getByRole("combobox", { name: field, exact: true }).click();
   await page.getByRole("option", { name: option }).click();
 }
