@@ -1,8 +1,20 @@
 # Ustaad
 
-A voice-first repair copilot for car mechanics in India. The mechanic says what is wrong in their own language. Ustaad asks one check at a time, finds the fault, and reads out the repair steps. Every closed job teaches the graph, and the manufacturer sees new faults early.
+A voice-first repair copilot for car mechanics in India. The mechanic says what is wrong in their own language. Ustaad asks one check at a time, finds the fault, and reads out the repair steps. Repairs that hold teach the graph, and the manufacturer sees which faults are rising.
 
 Built for RENNOVERSITY 2026-27. Student prototype, not a Renault product.
+
+| The mechanic gets one check at a time | and the repair steps |
+| --- | --- |
+| <img src="docs/images/check.png" width="300" alt="Phone screen in Hindi: check the hoses from turbo to intercooler, with the answers yes, no and cannot check"> | <img src="docs/images/repair.png" width="300" alt="Phone screen with numbered repair steps in Hindi and English"> |
+
+The driver sees one headline and one action. Details appear when the car stands still:
+
+<img src="docs/images/car.png" width="640" alt="In-car screen: the battery is not charging. Turn off the AC and drive straight to a workshop">
+
+The manufacturer sees which fault is rising and can answer with a notice or a recall (demo data):
+
+<img src="docs/images/console.png" width="640" alt="Field console: leaking turbo hose on the Kiger, 22 cases in the last 4 weeks where 0.2 were expected">
 
 - [Research](docs/research.md): the hackathon, past winners, Renault in India, partners, market
 - [Product plan](docs/product-plan.md): users, architecture, pilot, business model
@@ -118,7 +130,7 @@ Four rules keep this safe:
 - The limits for car signals are general engineering values. The bridge was tested with an OBD-II emulator and a KUKSA broker, not in a real car.
 - The app stores the first names of mechanics who agree to a skill record. Tell them what is stored, and follow the data protection law of India before real use.
 - Recalls are a demo and not a legal recall process. They name a model and build months. A real one needs the chassis numbers from the manufacturer and the rules of the authorities.
-- Anyone with the address of a fleet board can see and change it. A real service needs accounts for fleets, and a limit on how many boards one person can make.
+- Anyone with the address of a fleet board can see and change it. A real service needs accounts for fleets.
 - Workshops book no real parts. "Part is ready" is a button that a person presses, and there is no link to a stock system yet.
 - Job history in the console is synthetic. One cluster is planted to show how the radar works. On real owner complaints the radar did no better than chance: it found 1 of 44 recalls early. [The reasons](docs/evidence.md#the-fault-radar-on-real-history-not-proven) are in the evidence.
 - Prices are illustrative.

@@ -1,6 +1,6 @@
 # Research: RENNOVERSITY 2026-27
 
-Research date: 19 December 2026. Numbers carry a source link where we have one. Most sources were read as search summaries, not in full, so open the link before quoting a number on a slide.
+Research date: 19 December 2026, competitors checked again on 22 December 2026. Numbers carry a source link where we have one. Most sources were read as search summaries, not in full, so open the link before quoting a number on a slide.
 
 ## 1. The hackathon
 
@@ -69,7 +69,7 @@ None of these is marked as a winner.
 - Renault's India plan, announced April 2026: seven models, two new platforms, up to 90% localisation, about EUR 2 billion in yearly exports and 5% market share by 2030 ([Autocar Professional](https://www.autocarpro.in/NEWS/greater-india-autonomy-new-platforms-at-the-core-of-renaults-revival-plan-132153)).
 - The new Duster went on sale in March 2026, built in Chennai alongside Triber and Kiger. It ships with "Renault Forever", coverage up to 7 years or 150,000 km ([Autocar Professional](https://www.autocarpro.in/news/renault-india-begins-nationwide-deliveries-of-new-duster-suv-132111)).
 - Sales: 44,028 units from January to November 2026, up 28.7% ([The Machine Maker](https://themachinemaker.com/news/renault-india-records-28-7-domestic-sales-growth-to-44028-units-in-january-november-2026/)).
-- Network: about 638 sales and service touchpoints, more than 200 of them Workshop on Wheels units, with a plan for nearly 500 showrooms by the end of 2027 ([Autocar Professional](https://www.autocarpro.in/NEWS/renault-india-eyes-500-showrooms-by-end-of-2027-134933)).
+- Network: about 638 sales and service touchpoints, more than 200 of them Workshop on Wheels units, with a plan for nearly 500 showrooms by the end of 2027 ([Autocar Professional](https://www.autocarpro.in/NEWS/renault-india-eyes-500-showrooms-by-end-of-2027-134933)). Another article of the same magazine says more than 450 service points, 250 of them mobile, and more than 350 for sales ([Autocar Professional](https://www.autocarpro.in/news/renault-india-begins-nationwide-deliveries-of-new-duster-suv-132111)). The two do not add up in the same way, so ask Renault before you use a number on a slide.
 - EVs: Kiger EV and Triber EV are reported for FY2027 ([Autocar Professional](https://www.autocarpro.in/news/exclusive-renault-to-enter-the-mainstream-ev-market-with-kiger-and-triber-ev-in-fy27-124369)).
 
 Put together: the car parc is growing fast, the network is being stretched into smaller towns, the technology in the cars is jumping (new platform, turbo petrol, hybrids, then EVs), and a 7-year service promise makes every wrong diagnosis Renault's cost. Service quality is where this strategy can break.
@@ -92,12 +92,27 @@ The noise tool is used by service advisers and dealer technicians through Renaul
 
 Competitors:
 
-- Fixomotive: AI troubleshooting in 11 Indian languages, but for trucks and commercial vehicles ([fixomotive.in](https://fixomotive.in/)).
+- Fixomotive: the closest company in India. Its site offers AI troubleshooting for trucks and also for cars, in 10 Indian languages, with simulated practice and a version under the manufacturer's own name ([fixomotive.in](https://fixomotive.in/)). We read the site and did not try the product.
 - Workshop scan tools: read fault codes. Language support and price were not researched.
 - In-car assistants such as the one in the Hyundai Bayon: for drivers, not for repair.
 - ARI and similar shop software: booking and billing, not diagnosis.
 
-In our searches we found no one offering a voice-first diagnostic copilot for passenger cars in Indian languages that also feeds field data back to the manufacturer.
+Open projects with a similar core. We read their pages and did not run them:
+
+| Project | What it does | What we saw as open |
+| --- | --- | --- |
+| [Master Mechanic Copilot](https://github.com/JeremyDoege89/master-mechanic-copilot) (Meta AI hackathon) | The closest match. Live car data, camera and voice, a Bayesian choice of the next test, safety gates in code | Nothing about India on its page |
+| [TORQ](https://github.com/pujansonani/TORQ-Technician-Operational-Reasoning-Query-intelligence-) (Paccar hackathon) | Next best test for trucks, checks numbers against stored data | All data is synthetic, Hindi and OBD are not built |
+| [open-mechanic](https://github.com/speed785/open-mechanic), [car-use](https://github.com/october-dev/car-use) | Let a language model read a car. car-use has a virtual car | |
+| [ai-mechanic](https://github.com/datumsOG/ai-mechanic) | "Model proposes; code decides". Found 5 of 6 simulated faults | |
+
+So these points alone are not new: a voice assistant for mechanics, Indian languages, or a language model that is held back by code. Do not claim them as firsts. What we did not find in any one product is the whole chain:
+
+1. The car answers checks by itself, so the mechanic has fewer to do.
+2. It works on the phone without a network, with the same answers as the server.
+3. A repair teaches the graph only if it holds.
+4. The manufacturer gets the field data and can answer with a notice or a recall that reaches the workshop, the owner and the car.
+5. It is measured on thousands of real complaints, with the bad results published ([evidence.md](evidence.md)).
 
 ## 5. Renault's partners, and how the product connects to each
 
@@ -131,7 +146,7 @@ Build idea A. Working name: **Ustaad**, the word Indian mechanics use for the ma
 
 It scores on each criterion:
 
-- Novelty: graph reasoning chooses the next test to run; the language model only translates between people and the graph. Every closed job teaches the graph, and the same data gives Renault an early warning of new faults.
+- Novelty: the full chain from the car to the mechanic to the manufacturer and back. The car answers checks by itself, and only repairs that hold teach the graph. A graph with a language model in front is not new by itself (section 4).
 - Feasibility: software only, runs on a low-cost phone, uses standard OBD-II codes.
 - Relevance: theme 4 directly; theme 5 through lower cost of ownership; theme 2 through high-voltage safety steps; theme 3 through remanufactured parts.
 - Technology: knowledge graph, speech in Indian languages, grounded generation.
