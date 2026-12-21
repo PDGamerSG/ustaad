@@ -120,7 +120,7 @@ Four rules keep this safe:
 - Recalls are a demo and not a legal recall process. They name a model and build months. A real one needs the chassis numbers from the manufacturer and the rules of the authorities.
 - Anyone with the address of a fleet board can see and change it. A real service needs accounts for fleets, and a limit on how many boards one person can make.
 - Workshops book no real parts. "Part is ready" is a button that a person presses, and there is no link to a stock system yet.
-- Job history in the console is synthetic. One cluster is planted to show how the radar works.
+- Job history in the console is synthetic. One cluster is planted to show how the radar works. On real owner complaints the radar did no better than chance: it found 1 of 44 recalls early. [The reasons](docs/evidence.md#the-fault-radar-on-real-history-not-proven) are in the evidence.
 - Prices are illustrative.
 - All repair text is stored in Hindi and Tamil, so both work without a key. Tests check that numbers and warnings survive, but a native-speaking technician still has to review the wording before field use.
 - Without `WORKSHOP_CODES` every workshop accepts the demo code 1234. Set long codes, a `BRAND_CODE` and a `SECRET_KEY` before others can reach the app, because closed jobs change what the graph learns.
@@ -141,6 +141,7 @@ api/ustaad/auth.py     workshop sign-in
 api/ustaad/insights.py emerging-fault radar
 api/ustaad/language.py understanding and translation
 api/ustaad/realworld.py test on real complaints
+api/ustaad/backtest.py  the radar on real history
 api/ustaad/voice.py    speech
 bridge/                reads a car (OBD-II, KUKSA) for the in-car screen
 web/                   Next.js app

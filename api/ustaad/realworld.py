@@ -122,7 +122,7 @@ class Score(BaseModel):
 # --- data --------------------------------------------------------------------
 
 
-def fetch(cars: list[tuple[str, str]], folder: Path = DATA) -> None:
+def fetch(cars: list[tuple[str, str]], folder: Path = DATA, url: str = URL) -> None:
     """Keep the answers of the agency on disk. The texts are not part of this repository."""
     folder.mkdir(parents=True, exist_ok=True)
     with httpx.Client(timeout=60) as client:
@@ -132,7 +132,7 @@ def fetch(cars: list[tuple[str, str]], folder: Path = DATA) -> None:
                 if path.exists():
                     continue
                 query = {"make": make, "model": model, "modelYear": year}
-                response = client.get(URL, params=query)
+                response = client.get(url, params=query)
                 if response.status_code == 400:  # the car was not sold in this year
                     path.write_text('{"results": []}')
                     continue
