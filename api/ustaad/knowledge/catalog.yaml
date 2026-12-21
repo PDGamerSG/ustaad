@@ -26,42 +26,46 @@ workshops:
   - { id: ws-ka-2, name: Hubballi Garage, region: ka, kind: independent }
 
 variants:
-  - { id: kwid-10, model: Kwid, name: Kwid 1.0 petrol, tags: [all, petrol] }
-  - { id: triber-10, model: Triber, name: Triber 1.0 petrol, tags: [all, petrol] }
-  - { id: kiger-10, model: Kiger, name: Kiger 1.0 petrol, tags: [all, petrol] }
-  - { id: kiger-10t, model: Kiger, name: Kiger 1.0 turbo petrol, tags: [all, petrol, turbo] }
-  - { id: duster-13t, model: Duster, name: Duster 1.3 turbo petrol, tags: [all, petrol, turbo] }
+  - { id: kwid-10, model: Kwid, name: Kwid 1.0 petrol, tags: [all, petrol, manual] }
+  - { id: kwid-10-amt, model: Kwid, name: Kwid 1.0 petrol AMT, tags: [all, petrol, amt] }
+  - { id: triber-10, model: Triber, name: Triber 1.0 petrol, tags: [all, petrol, manual] }
+  - { id: triber-10-amt, model: Triber, name: Triber 1.0 petrol AMT, tags: [all, petrol, amt] }
+  - { id: kiger-10, model: Kiger, name: Kiger 1.0 petrol, tags: [all, petrol, manual] }
+  - { id: kiger-10-amt, model: Kiger, name: Kiger 1.0 petrol AMT, tags: [all, petrol, amt] }
+  - { id: kiger-10t, model: Kiger, name: Kiger 1.0 turbo petrol, tags: [all, petrol, turbo, manual] }
+  - { id: kiger-10t-cvt, model: Kiger, name: Kiger 1.0 turbo petrol CVT, tags: [all, petrol, turbo, cvt] }
+  - { id: duster-13t, model: Duster, name: Duster 1.3 turbo petrol, tags: [all, petrol, turbo, manual] }
   - { id: kiger-ev, model: Kiger EV, name: Kiger EV (planned model), tags: [all, ev], planned: true }
 
 symptoms:
   - id: jerk_acceleration
     name: { en: "Jerks when accelerating", hi: "एक्सीलरेटर दबाने पर झटके", ta: "ஆக்சிலரேட்டர் அழுத்தும்போது குலுங்குகிறது" }
     words:
-      en: [jerk, jerking, jerks, hesitate, hesitation, stumble, misfire, misfiring, jhatka, jhatke, missing]
+      en: [jerk, jerking, jerks, hesitate, hesitation, stumble, misfire, misfiring, jhatka, jhatke, engine missing, missing problem, surging, lunge, lurch]
       hi: [झटका, झटके, झटका मार, मिसिंग]
       ta: [குலுங்கு, ஜெர்க், இழுத்து இழுத்து]
   - id: low_power
     name: { en: "Low power or poor pickup", hi: "पिकअप कम है", ta: "பிக்கப் குறைவு" }
     words:
-      en: [no power, low power, less power, loss of power, poor pickup, no pickup, low pickup, weak pickup, pickup kam, sluggish, slow acceleration, power loss]
+      en: [no power, low power, less power, loss of power, poor pickup, no pickup, low pickup, weak pickup, pickup kam, sluggish, slow acceleration, power loss, lost power, lose power, loses power, losing power, not accelerate, failed to accelerate, fails to accelerate, loss of acceleration, lost acceleration, no acceleration, acceleration ~ stopped, not pick up speed, hard to go up hill]
       hi: [पिकअप कम, पिकअप नहीं, पावर कम, ताकत कम, पावर नहीं]
       ta: [பிக்கப் இல்லை, பிக்கப் குறை, பவர் இல்லை, பவர் குறை, இழுக்கவில்லை]
   - id: rough_idle
     name: { en: "Engine shakes at idle", hi: "खड़ी गाड़ी में इंजन काँपता है", ta: "நிற்கும்போது இன்ஜின் நடுங்குகிறது" }
     words:
-      en: [rough idle, shakes at idle, shaking at idle, idle vibration, vibrates at idle, unstable idle, idling problem, rpm up and down, rpm fluctuat, stalls, stalling]
+      en: [rough idle, shakes at idle, shaking at idle, idle vibration, vibrates at idle, unstable idle, idling problem, rpm up and down, rpm fluctuat, stalls, stalling, stalled, engine shut off, engine shuts off, engine shut down, engine dies, engine died]
       hi: [काँप, कांप, आइडल, आरपीएम ऊपर नीचे, बंद हो जाती]
       ta: [ஐடில், நடுங்கு, ஆர்பிஎம் ஏறி இறங்கு, நின்றுவிடு]
   - id: no_crank
     name: { en: "Engine does not crank", hi: "सेल्फ नहीं लगता", ta: "செல்ஃப் எடுக்கவில்லை" }
     words:
-      en: [not crank, no crank, does not crank, won't crank, self not, self nahi, clicking sound, only click, dead battery]
+      en: [not crank, no crank, does not crank, won't crank, self not, self nahi, clicking sound, only click, dead battery, battery ~ dead, battery died, battery dies, battery drain]
       hi: [सेल्फ नहीं, सेल्फ नही, टिक टिक, क्लिक की आवाज]
       ta: [செல்ஃப் எடுக்க, செல்ஃப் இல்லை, டிக் டிக்]
   - id: crank_no_start
     name: { en: "Cranks but does not start", hi: "सेल्फ लगता है पर स्टार्ट नहीं होती", ta: "செல்ஃப் எடுக்கிறது ஆனால் ஸ்டார்ட் ஆகவில்லை" }
     words:
-      en: [not start, won't start, does not start, hard start, hard to start, difficult to start, start nahi, long crank, starting problem, starting trouble]
+      en: [not start, won't start, does not start, hard start, hard to start, difficult to start, start nahi, long crank, starting problem, starting trouble, not restart, failed to start, fails to start, no start]
       hi: [स्टार्ट नहीं, स्टार्ट नही, देर से स्टार्ट, स्टार्टिंग]
       ta: [ஸ்டார்ட் ஆகவில்லை, ஸ்டார்ட் ஆகல, ஸ்டார்டிங்]
   - id: overheating
@@ -73,7 +77,7 @@ symptoms:
   - id: coolant_loss
     name: { en: "Coolant level keeps dropping", hi: "कूलेंट बार-बार कम होता है", ta: "கூலன்ட் அடிக்கடி குறைகிறது" }
     words:
-      en: [coolant low, coolant loss, coolant leak, losing coolant, coolant dropping, water leak, coolant kam, coolant level]
+      en: [coolant low, coolant loss, coolant leak, losing coolant, coolant dropping, water leak, coolant kam, coolant level, leaking coolant, low coolant, coolant ~ leak]
       hi: [कूलेंट, पानी कम, पानी लीक]
       ta: [கூலன்ட், தண்ணீர் குறை, தண்ணீர் கசி]
   - id: white_smoke
@@ -91,7 +95,7 @@ symptoms:
   - id: blue_smoke
     name: { en: "Blue smoke or oil burning", hi: "नीला धुआँ या तेल जलना", ta: "நீல புகை அல்லது ஆயில் எரிதல்" }
     words:
-      en: [blue smoke, burning oil, oil burning, oil consumption, engine oil low, neela dhua]
+      en: [blue smoke, burning oil, oil burning, oil consumption, burns oil, consuming oil, consumes oil, using oil, low on oil, engine oil low, neela dhua]
       hi: [नीला धुआँ, नीला धुआं, तेल जल, ऑयल कम]
       ta: [நீல புகை, நீலப்புகை, ஆயில் எரி, ஆயில் குறை]
   - id: whistle
@@ -103,19 +107,19 @@ symptoms:
   - id: check_engine_light
     name: { en: "Check engine light is on", hi: "चेक इंजन लाइट जल रही है", ta: "செக் இன்ஜின் லைட் எரிகிறது" }
     words:
-      en: [check engine, engine light, warning light, engine lamp, mil on]
+      en: [check engine, engine light, engine warning, engine lamp, mil on]
       hi: [चेक इंजन, इंजन लाइट, वार्निंग लाइट]
       ta: [செக் இன்ஜின், இன்ஜின் லைட், வார்னிங் லைட்]
   - id: poor_mileage
     name: { en: "Fuel economy has dropped", hi: "माइलेज कम हो गया", ta: "மைலேஜ் குறைந்துவிட்டது" }
     words:
-      en: [mileage, fuel economy, fuel consumption, more petrol, average kam]
+      en: [low mileage, less mileage, poor mileage, bad mileage, mileage kam, mileage low, mileage less, mileage problem, mileage issue, mileage ~ drop, mileage ~ reduc, mileage ~ gone down, mileage ~ decreas, mileage nahi, no mileage, not giving mileage, fuel economy, fuel consumption, more petrol, average kam]
       hi: [माइलेज, एवरेज कम, पेट्रोल ज्यादा]
       ta: [மைலேஜ், பெட்ரோல் அதிக]
   - id: fuel_smell
     name: { en: "Petrol smell", hi: "पेट्रोल की गंध", ta: "பெட்ரோல் வாசனை" }
     words:
-      en: [petrol smell, fuel smell, gas smell, smell of petrol, smells of petrol, smell petrol, smell of fuel, smells of fuel, smell fuel, petrol leak, fuel leak, leaking petrol, leaking fuel]
+      en: [petrol smell, fuel smell, gas smell, smell of petrol, smells of petrol, smell petrol, smell of fuel, smells of fuel, smell fuel, petrol leak, fuel leak, leaking petrol, leaking fuel, smell of gas, smell gas, smells like gas, gas leak, leaking gas, fuel ~ leak]
       hi: [पेट्रोल की गंध, पेट्रोल की बदबू, पेट्रोल की स्मेल, पेट्रोल लीक, पेट्रोल टपक]
       ta: [பெட்ரோல் வாசனை, பெட்ரோல் நாற்றம், பெட்ரோல் கசி, பெட்ரோல் லீக்]
   - id: burning_smell
@@ -133,49 +137,49 @@ symptoms:
   - id: ac_not_cooling
     name: { en: "AC does not cool", hi: "एसी ठंडा नहीं करता", ta: "ஏசி குளிரவில்லை" }
     words:
-      en: [ac not cool, ac is not cool, ac not working, no cooling, ac cooling, air conditioner, a/c, ac thanda, ac weak]
+      en: [ac not cool, ac is not cool, ac not working, no cooling, no ac cooling, ac cooling, air conditioner, a/c, ac thanda, ac weak]
       hi: [एसी, ए सी, ठंडा नहीं]
       ta: [ஏசி, ஏ.சி, குளிரவில்லை]
   - id: weak_airflow
     name: { en: "Weak air from the vents", hi: "वेंट से हवा कम आती है", ta: "வென்ட்டில் காற்று குறைவு" }
     words:
-      en: [weak air, low air flow, less air, airflow, air flow, blower]
+      en: [weak air, low air flow, less air, no airflow, no air flow, airflow, air flow, no blower, blower]
       hi: [हवा कम, ब्लोअर]
       ta: [காற்று குறை, ப்ளோவர்]
   - id: brake_squeal
     name: { en: "Brakes squeal", hi: "ब्रेक से चीं-चीं की आवाज़", ta: "பிரேக்கில் கீச் சத்தம்" }
     words:
-      en: [brake noise, brake squeal, brakes squeal, brake sound, brake screech, squeaky brake, squeal when braking]
+      en: [brake noise, brake squeal, brakes squeal, brake sound, brake screech, squeaky brake, squeal when braking, brakes ~ squeal, brakes ~ squeak, brakes ~ noise]
       hi: [ब्रेक से आवाज, ब्रेक में आवाज, ब्रेक से चीं]
       ta: [பிரேக் சத்தம், பிரேக்கில் சத்தம், பிரேக் கீச்]
   - id: brake_grind
     name: { en: "Grinding noise when braking", hi: "ब्रेक पर घिसने की आवाज़", ta: "பிரேக் பிடிக்கும்போது உரசும் சத்தம்" }
     words:
-      en: [brake grind, brakes grind, grinding when braking, grinding noise brake, metal sound brake, grinding]
+      en: [brake grind, brakes grind, grinding when braking, grinding noise brake, metal sound brake, brakes ~ grind, brake ~ grinding]
       hi: [घिसने की आवाज, रगड़ की आवाज, लोहे की आवाज]
       ta: [உரசும் சத்தம், உரசுகிறது]
   - id: brake_vibration
     name: { en: "Pedal or wheel shakes when braking", hi: "ब्रेक लगाने पर कंपन", ta: "பிரேக் பிடிக்கும்போது அதிர்வு" }
     words:
-      en: [vibration when braking, vibrates when braking, shake when braking, shakes when braking, brake vibration, pedal pulsat]
+      en: [vibration when braking, vibrates when braking, shake when braking, shakes when braking, brake vibration, pedal pulsat, brakes ~ vibrat, brakes ~ shak, brakes ~ pulsat, warped rotor]
       hi: [ब्रेक लगाने पर कंपन, ब्रेक पर वाइब्रेशन, ब्रेक मारने पर वाइब्रेशन]
       ta: [பிரேக் பிடிக்கும்போது அதிர், பிரேக் வைப்ரேஷன்]
   - id: soft_brake_pedal
     name: { en: "Brake pedal feels soft or sinks", hi: "ब्रेक पैडल नरम है या नीचे जाता है", ta: "பிரேக் பெடல் மென்மையாக இறங்குகிறது" }
     words:
-      en: [soft brake, spongy, soft pedal, pedal sinks, pedal goes down, brake not working, brakes not working, brake is not working, brakes are not working, brake fail, brakes fail, no brakes, brake not holding, brakes not holding, pedal goes to the floor, pedal to the floor, weak brake, brakes weak]
+      en: [soft brake, spongy, soft pedal, pedal sinks, pedal goes down, brake not working, brakes not working, brake is not working, brakes are not working, brake fail, brakes fail, no brakes, brake not holding, brakes not holding, pedal goes to the floor, pedal to the floor, brake pedal ~ floor, brakes ~ fail, brakes ~ not work, brakes ~ not stop, brakes ~ not respond, brake ~ not engage, brakes ~ not engage, brake failure, brakes ~ went out, brakes ~ gone out, brakes ~ stopped working, extended stopping, weak brake, brakes weak]
       hi: [ब्रेक नरम, पैडल नीचे, ब्रेक नहीं लग, ब्रेक फेल, ब्रेक कम]
       ta: [பிரேக் பிடிக்கவில்லை, பெடல் இறங்கு, பிரேக் ஃபெயில்]
   - id: clutch_slip
     name: { en: "Engine revs but the car does not pull", hi: "रेस बढ़ती है पर गाड़ी नहीं खींचती", ta: "ரேஸ் ஏறுகிறது ஆனால் வண்டி இழுக்கவில்லை" }
     words:
-      en: [clutch slip, slipping clutch, clutch is slipping, revs but, rpm increases but, burning clutch, clutch smell]
+      en: [clutch slip, slipping clutch, clutch is slipping, revs but, revved but, revving but, engine rev ~ not move, engine revved ~ not move, rpm increases but, burning clutch, clutch smell, clutch ~ slip, clutch burnt, clutch ~ fail]
       hi: [क्लच स्लिप, रेस बढ़ती, क्लच जल]
       ta: [கிளட்ச் ஸ்லிப், ரேஸ் ஏறு]
   - id: hard_gear
     name: { en: "Gears are hard to engage", hi: "गियर मुश्किल से लगता है", ta: "கியர் போடுவது கடினம்" }
     words:
-      en: [hard gear, gear hard, gear stuck, difficult to change gear, gear shifting, gear not engaging, gear nahi lag, gears are hard]
+      en: [hard gear, gear hard, gear stuck, difficult to change gear, gear shifting, gear not engaging, gear nahi lag, gears are hard, difficult to shift, hard to shift]
       hi: [गियर मुश्किल, गियर नहीं लग, गियर हार्ड, गियर अटक]
       ta: [கியர் விழவில்லை, கியர் கடின, கியர் ஹார்ட்]
   - id: battery_light
@@ -193,25 +197,25 @@ symptoms:
   - id: steering_vibration
     name: { en: "Steering shakes at highway speed", hi: "तेज़ रफ़्तार पर स्टीयरिंग काँपता है", ta: "அதிக வேகத்தில் ஸ்டீயரிங் அதிர்கிறது" }
     words:
-      en: [steering vibrat, steering shak, steering wheel shak, steering wheel vibrat, vibration at high speed, wobble]
+      en: [steering vibrat, steering shak, steering wheel shak, steering wheel vibrat, vibration at high speed, vibrates at high speed, vibration at speed, wobble]
       hi: [स्टीयरिंग काँप, स्टीयरिंग कांप, स्टीयरिंग वाइब्रेशन, स्टेरिंग]
       ta: [ஸ்டீயரிங் அதிர், ஸ்டீயரிங் நடுங்கு, ஸ்டீயரிங் வைப்ரேஷன்]
   - id: pulls_one_side
     name: { en: "Car pulls to one side", hi: "गाड़ी एक तरफ़ खींचती है", ta: "வண்டி ஒரு பக்கம் இழுக்கிறது" }
     words:
-      en: [pulls to one side, pulling to one side, pulls left, pulls right, drifts, pulling left, pulling right, uneven tyre, tyre wear]
+      en: [pulls to one side, pulling to one side, pulls left, pulls right, drifts, drifting, pull to the left, pull to the right, pulling left, pulling right, pulls to the left, pulls to the right, pulling to the left, pulling to the right, uneven tyre, tyre wear, tire wear, alignment]
       hi: [एक तरफ, एक साइड, टायर घिस]
       ta: [ஒரு பக்கம் இழு, ஒரு சைடு, டயர் தேய்]
   - id: suspension_knock
     name: { en: "Knock from suspension on bumps", hi: "गड्ढों में सस्पेंशन से खट-खट", ta: "பள்ளத்தில் சஸ்பென்ஷனில் தட்டும் சத்தம்" }
     words:
-      en: [knock, knocking, clunk, suspension noise, noise on bumps, bumps, khat khat, suspension]
+      en: [knock on bumps, knocking on bumps, clunk, suspension noise, noise on bumps, over bumps, khat khat, suspension, strut, shock absorber, shocks, coil spring, control arm]
       hi: [खट खट, खट-खट, सस्पेंशन, गड्ढे]
       ta: [சஸ்பென்ஷன், தட்டும் சத்தம், கட கட, பள்ளத்தில்]
   - id: hum_with_speed
     name: { en: "Humming that rises with speed", hi: "रफ़्तार के साथ बढ़ती घूँ-घूँ की आवाज़", ta: "வேகத்துடன் அதிகரிக்கும் ஹம் சத்தம்" }
     words:
-      en: [hum, humming, droning, wheel noise, whirring, noise increases with speed]
+      en: [hum, humming, droning, wheel noise, whirring, noise increases with speed, wheel bearing]
       hi: [घूँ घूँ, घूं घूं, गूंज, पहिये से आवाज]
       ta: [ஹம், சக்கரத்தில் சத்தம், வீல் சத்தம்]
   - id: ev_not_ready
@@ -242,7 +246,7 @@ symptoms:
     check_first: oil_below_min
     name: { en: "Oil warning light is on", hi: "ऑयल वार्निंग लाइट जल रही है", ta: "ஆயில் வார்னிங் லைட் எரிகிறது" }
     words:
-      en: [oil light, oil warning, oil pressure, red oil lamp]
+      en: [oil light, oil warning, oil pressure, red oil lamp, oil ~ light, engine knock, knocking engine, engine ~ knock]
       hi: [ऑयल लाइट, ऑयल वार्निंग, तेल की लाइट, ऑयल प्रेशर]
       ta: [ஆயில் லைட், ஆயில் வார்னிங், ஆயில் பிரஷர்]
   - id: drove_through_water
@@ -255,9 +259,75 @@ symptoms:
   - id: tyre_warning
     name: { en: "Tyre pressure warning is on", hi: "टायर प्रेशर की चेतावनी", ta: "டயர் பிரஷர் எச்சரிக்கை" }
     words:
-      en: [tyre pressure, tire pressure, low tyre, flat tyre, puncture, tyre warning]
+      en: [tyre pressure, tire pressure, low tyre, flat tyre, puncture, tyre warning, flat tire, low tire, tire warning, tyre bulge, tire ~ bubble, tyre ~ bubble, sidewall, tyre burst, tire blew, tire blow, tyre tread, tire tread, tread separat]
       hi: [टायर प्रेशर, टायर में हवा, पंचर]
       ta: [டயர் பிரஷர், டயரில் காற்று, பஞ்சர்]
+  - id: auto_jerk
+    name: { en: "Automatic gearbox jerks or slips", hi: "ऑटोमैटिक गियरबॉक्स झटके देता है", ta: "ஆட்டோமேட்டிக் கியர்பாக்ஸ் குலுங்குகிறது" }
+    words:
+      en: [shudder, judder, amt jerk, gearbox jerk, gearbox slip, transmission ~ jerk, transmission ~ slip, transmission ~ shak, transmission ~ surg, transmission ~ hesitat, cvt ~ jerk, cvt ~ slip, slipping, rough shift, hard shift, shifts hard, shifting rough, jerks ~ shift, jerks ~ gear]
+      hi: [गियर बदलने पर झटका, गियर बदलते समय झटका, ऑटो गियर में झटका]
+      ta: [கியர் மாறும்போது குலுங்கு, கியர் மாறும்போது ஜெர்க்]
+  - id: auto_no_drive
+    name: { en: "Automatic car does not move in D or R", hi: "ऑटोमैटिक गाड़ी D या R में नहीं चलती", ta: "ஆட்டோமேட்டிக் வண்டி D அல்லது R-ல் நகரவில்லை" }
+    words:
+      en: [transmission ~ fail, transmission failure, gearbox failed, not move in d, not move in r, not go into gear, not go into drive, not go into reverse, not shift, not change gear, not engage, stuck in gear, stuck in neutral, goes to neutral, slips into neutral, transmission ~ went out, transmission ~ gave up, not go forward, not go in reverse, stuck in park, out of park, gear nahi le]
+      hi: [D में नहीं चल, R में नहीं चल, न्यूट्रल में चली जाती]
+      ta: [D-ல் நகரவில்லை, R-ல் நகரவில்லை, நியூட்ரலுக்கு போ]
+  - id: gearbox_warning
+    name: { en: "Gearbox warning is on", hi: "गियरबॉक्स की चेतावनी आ रही है", ta: "கியர்பாக்ஸ் எச்சரிக்கை எரிகிறது" }
+    words:
+      en: [gearbox light, gearbox warning, gear light blink, transmission light, transmission warning, transmission ~ overheat, transmission control module, tcm, cvt warning, cvt light]
+      hi: [गियरबॉक्स लाइट, गियरबॉक्स की चेतावनी, गियर की लाइट]
+      ta: [கியர்பாக்ஸ் லைட், கியர்பாக்ஸ் எச்சரிக்கை]
+  - id: heavy_steering
+    name: { en: "Steering is heavy or locks", hi: "स्टीयरिंग भारी है या अटकता है", ta: "ஸ்டீயரிங் கனமாக உள்ளது அல்லது பூட்டிக்கொள்கிறது" }
+    words:
+      en: [heavy steering, hard steering, steering ~ heavy, steering ~ hard, steering ~ stiff, steering ~ stuck, steering ~ lock, steering ~ seiz, steering ~ tight, hard to steer, difficult to steer, unable to steer, not steer, no power steering, power steering ~ fail, power steering ~ not work, power steering went out, loss of power steering, lost power steering, power steering ~ stop, steering ~ went out, steering ~ goes out, steering ~ fail, difficult to turn, hard to turn, steering bhari]
+      hi: [स्टीयरिंग भारी, स्टीयरिंग टाइट, स्टीयरिंग अटक, स्टीयरिंग लॉक]
+      ta: [ஸ்டீயரிங் கனமா, ஸ்டீயரிங் டைட், ஸ்டீயரிங் லாக்]
+  - id: steering_light
+    name: { en: "Steering warning light is on", hi: "स्टीयरिंग वार्निंग लाइट जल रही है", ta: "ஸ்டீயரிங் வார்னிங் லைட் எரிகிறது" }
+    words:
+      en: [steering light, steering warning, steering ~ warning light, eps light, eps warning, steering assist]
+      hi: [स्टीयरिंग लाइट, स्टीयरिंग वार्निंग, स्टीयरिंग की लाइट]
+      ta: [ஸ்டீயரிங் லைட், ஸ்டீயரிங் வார்னிங்]
+  - id: loose_steering
+    name: { en: "Steering feels loose", hi: "स्टीयरिंग ढीला लगता है", ta: "ஸ்டீயரிங் லூஸாக உள்ளது" }
+    words:
+      en: [loose steering, steering ~ loose, play in the steering, steering ~ play, steering wanders, tie rod, steering rack, steering rod]
+      hi: [स्टीयरिंग ढीला, स्टीयरिंग में प्ले]
+      ta: [ஸ்டீயரிங் லூஸ், ஸ்டீயரிங் பிளே]
+  - id: hard_brake_pedal
+    name: { en: "Brake pedal is hard", hi: "ब्रेक पैडल सख्त है", ta: "பிரேக் பெடல் கடினமாக உள்ளது" }
+    words:
+      en: [hard brake, brake pedal ~ hard, brake pedal ~ stiff, brakes ~ stiff, brakes ~ lock up, brakes lock]
+      hi: [ब्रेक सख्त, ब्रेक पैडल सख्त, ब्रेक हार्ड, ब्रेक टाइट]
+      ta: [பிரேக் கடின, பிரேக் ஹார்ட், பிரேக் டைட்]
+  - id: brake_light_red
+    name: { en: "Red brake warning light is on", hi: "लाल ब्रेक वार्निंग लाइट जल रही है", ta: "சிவப்பு பிரேக் வார்னிங் லைட் எரிகிறது" }
+    words:
+      en: [brake warning, brake warning light, red brake light, brake fluid low, low brake fluid, brake fluid leak, brake light on the dash, brake light came on]
+      hi: [ब्रेक वार्निंग, ब्रेक की लाइट, ब्रेक ऑयल कम]
+      ta: [பிரேக் வார்னிங், பிரேக் ஆயில் குறை]
+  - id: abs_light
+    name: { en: "ABS light is on", hi: "ABS लाइट जल रही है", ta: "ABS லைட் எரிகிறது" }
+    words:
+      en: [abs, anti lock, antilock, traction control light, traction light]
+      hi: [एबीएस, abs लाइट]
+      ta: [ஏபிஎஸ், abs லைட்]
+  - id: display_blank
+    name: { en: "Instrument display is blank or wrong", hi: "मीटर की स्क्रीन बंद है या गलत दिखाती है", ta: "மீட்டர் டிஸ்ப்ளே வெறுமையாக அல்லது தவறாக உள்ளது" }
+    words:
+      en: [display ~ blank, display ~ not work, display ~ dead, display goes, display ~ scrambl, display ~ glitch, screen ~ glitch, blank ~ display, screen ~ blank, screen ~ black, meter not working, meter band, instrument cluster, gauge cluster, instrument panel ~ blank, instrument panel ~ not work, fuel gauge, gas gauge, gauges, odometer ~ blank, odometer ~ not, speedometer]
+      hi: [मीटर बंद, मीटर नहीं चल, स्पीडोमीटर, डिस्प्ले बंद, स्क्रीन बंद]
+      ta: [மீட்டர் வேலை செய்ய, ஸ்பீடோமீட்டர், டிஸ்ப்ளே வரவில்லை, ஸ்கிரீன் வரவில்லை]
+  - id: key_not_found
+    name: { en: "Car does not find the key", hi: "गाड़ी चाबी नहीं पहचानती", ta: "வண்டி சாவியை அடையாளம் காணவில்லை" }
+    words:
+      en: [key not detected, key not found, key card, no key detected, not detect the key, not recognize the key, not recognise the key, key fob, keyless, key ~ not work, remote key]
+      hi: [चाबी नहीं पहचान, की कार्ड, चाबी डिटेक्ट नहीं]
+      ta: [சாவி கண்டறிய, கீ கார்டு, சாவி வேலை செய்ய]
 
 dtcs:
   - { code: P0087, name: Fuel rail pressure too low }
@@ -284,6 +354,17 @@ dtcs:
   - { code: P0524, name: Engine oil pressure too low }
   - { code: P0562, name: System voltage low }
   - { code: P0615, name: Starter relay circuit }
+  - { code: P0218, name: Gearbox too hot }
+  - { code: P0730, name: Incorrect gear ratio }
+  - { code: P0746, name: Gearbox pressure control solenoid A }
+  - { code: P0810, name: Clutch position control error }
+  - { code: P0868, name: Gearbox fluid pressure low }
+  - { code: P0900, name: Clutch actuator circuit }
+  - { code: P0914, name: Gear shift position circuit }
+  - { code: C0035, name: Left front wheel speed sensor }
+  - { code: C0040, name: Right front wheel speed sensor }
+  - { code: U0131, name: No contact with the power steering unit }
+  - { code: U0155, name: No contact with the instrument display }
   - { code: P0A0A, name: High voltage interlock circuit }
   - { code: P0A7F, name: Hybrid or EV battery pack deterioration }
   - { code: P0A7E, name: Traction battery too hot }
@@ -465,6 +546,48 @@ checks:
     runs_engine: true
     ask: { en: "Start the engine cold. Does the lower radiator hose get warm in the first minutes?", hi: "ठंडा इंजन स्टार्ट कीजिए। क्या रेडिएटर की निचली होज़ शुरू के मिनटों में ही गरम हो जाती है?", ta: "குளிர்ந்த இன்ஜினை ஸ்டார்ட் செய்யுங்கள். ரேடியேட்டரின் கீழ் ஹோஸ் முதல் சில நிமிடங்களிலேயே சூடாகிறதா?" }
     how: Watch the coolant temperature on the scan tool too. A good thermostat keeps the lower hose cold until the engine is warm.
+  - id: amt_actuator_silent
+    minutes: 4
+    ask: { en: "Engine off, ignition on, foot on the brake. Move the lever from N to D. Is the gear actuator silent?", hi: "इंजन बंद, इग्निशन ऑन, पैर ब्रेक पर। लीवर N से D में ले जाइए। क्या गियर एक्चुएटर चुप है?", ta: "இன்ஜின் ஆஃப், இக்னிஷன் ஆன், கால் பிரேக்கில். லீவரை N-லிருந்து D-க்கு மாற்றுங்கள். கியர் ஆக்சுவேட்டர் அமைதியாக உள்ளதா?" }
+    how: Listen near the gearbox. A good actuator makes a short motor sound. Check its fuse and plug before you order a part.
+  - id: amt_clutch_wear_high
+    minutes: 6
+    ask: { en: "Read the clutch wear value on the scan tool. Is it above the limit?", hi: "स्कैन टूल पर क्लच घिसने की वैल्यू पढ़िए। क्या वह सीमा से ऊपर है?", ta: "ஸ்கேன் டூலில் கிளட்ச் தேய்மான மதிப்பைப் படியுங்கள். அது வரம்பை விட அதிகமா?" }
+    how: Open the AMT control unit on the scan tool. Compare the clutch point with the service value.
+  - id: cvt_fluid_bad
+    minutes: 15
+    ask: { en: "Check the CVT fluid level and colour. Is it low, dark or does it smell burnt?", hi: "CVT फ्लूइड का लेवल और रंग देखिए। क्या वह कम है, काला है या जलने की गंध है?", ta: "CVT திரவத்தின் அளவையும் நிறத்தையும் பாருங்கள். அது குறைவா, கருப்பா அல்லது கருகிய வாசனையா?" }
+    how: Bring the fluid to the temperature in the service manual before you read the level.
+  - id: cvt_metal
+    minutes: 20
+    ask: { en: "Open the CVT drain plug. Are there metal bits on the magnet?", hi: "CVT का ड्रेन प्लग खोलिए। क्या चुंबक पर धातु के टुकड़े हैं?", ta: "CVT டிரெயின் பிளக்கைத் திறங்கள். காந்தத்தில் உலோகத் துண்டுகள் உள்ளதா?" }
+    how: Let the gearbox cool first. Fine grey paste is normal. Bits that you can feel between the fingers are not.
+  - id: eps_code_stored
+    minutes: 5
+    ask: { en: "Read the power steering unit with the scan tool. Is a fault stored?", hi: "स्कैन टूल से पावर स्टीयरिंग यूनिट पढ़िए। क्या कोई फॉल्ट स्टोर है?", ta: "ஸ்கேன் டூலால் பவர் ஸ்டீயரிங் யூனிட்டைப் படியுங்கள். கோளாறு பதிவாகியுள்ளதா?" }
+    how: If the tool finds no steering unit at all, answer yes. Check the unit's fuse and earth point.
+  - id: steering_joint_play
+    minutes: 8
+    ask: { en: "Lift the front. Shake the wheel at 3 and 9 o'clock. Is there play at the steering rod?", hi: "गाड़ी आगे से उठाइए। पहिये को 3 और 9 बजे की जगह से हिलाइए। क्या स्टीयरिंग रॉड में प्ले है?", ta: "முன்பக்கத்தைத் தூக்குங்கள். சக்கரத்தை 3 மற்றும் 9 மணி நிலையில் அசையுங்கள். ஸ்டீயரிங் ராடில் பிளே உள்ளதா?" }
+    how: Use car stands. A second person watches the joint while you shake. Play at 12 and 6 o'clock points to the bearing instead.
+  - id: booster_no_drop
+    runs_engine: true
+    minutes: 3
+    ask: { en: "Press the brake pedal five times with the engine off. Hold it and start the engine. Does the pedal stay where it is?", hi: "इंजन बंद करके ब्रेक पैडल पाँच बार दबाइए। दबाए रखकर इंजन स्टार्ट कीजिए। क्या पैडल वहीं रहता है?", ta: "இன்ஜின் ஆஃபில் பிரேக் பெடலை ஐந்து முறை அழுத்துங்கள். அழுத்தியபடி இன்ஜினை ஸ்டார்ட் செய்யுங்கள். பெடல் அதே இடத்தில் நிற்கிறதா?" }
+    how: The pedal of a good car sinks a little when the engine starts. Look at the vacuum hose and its valve too.
+  - id: wheel_speed_missing
+    runs_engine: true
+    minutes: 10
+    ask: { en: "Drive slowly and read the four wheel speeds on the scan tool. Is one wheel missing or wrong?", hi: "धीरे चलाइए और स्कैन टूल पर चारों पहियों की स्पीड पढ़िए। क्या एक पहिया गायब या गलत है?", ta: "மெதுவாக ஓட்டி ஸ்கேன் டூலில் நான்கு சக்கரங்களின் வேகத்தைப் படியுங்கள். ஒரு சக்கரம் இல்லையா அல்லது தவறா?" }
+    how: Test in the yard, below 20 km/h. A second person reads the tool.
+  - id: display_still_fails
+    minutes: 7
+    ask: { en: "Disconnect the 12 V battery for five minutes and connect it again. Does the display still fail?", hi: "12 V बैटरी पाँच मिनट अलग करके फिर जोड़िए। क्या डिस्प्ले अब भी खराब है?", ta: "12 V பேட்டரியை ஐந்து நிமிடம் துண்டித்து மீண்டும் இணையுங்கள். டிஸ்ப்ளே இன்னும் வேலை செய்யவில்லையா?" }
+    how: Note the radio code first. Check the fuse of the display while the battery is off.
+  - id: key_works_close
+    minutes: 2
+    ask: { en: "Hold the key against its reader or the start button. Does the car find it now?", hi: "चाबी को रीडर या स्टार्ट बटन से सटाइए। क्या गाड़ी अब उसे पहचानती है?", ta: "சாவியை ரீடர் அல்லது ஸ்டார்ட் பட்டன் மீது வையுங்கள். வண்டி இப்போது அதைக் கண்டறிகிறதா?" }
+    how: Try the second key too. If neither works, look at the car and not at the key.
 
 # Shown before any high voltage procedure. All must be confirmed.
 hv_safety:
@@ -506,6 +629,15 @@ parts:
   - { id: brake_fluid, name: Brake fluid, price: 500 }
   - { id: clutch_kit, name: Clutch kit, price: 7400 }
   - { id: clutch_cable, name: Clutch cable, price: 900 }
+  - { id: gear_actuator, name: AMT gear actuator, price: 26000, reman_price: 15000 }
+  - { id: cvt_fluid, name: CVT fluid and filter, price: 5800 }
+  - { id: cvt_gearbox, name: CVT gearbox, price: 118000, reman_price: 69000 }
+  - { id: steering_column, name: Electric steering column, price: 31000, reman_price: 18000 }
+  - { id: tie_rod_end, name: Steering rod end, price: 1100 }
+  - { id: brake_booster, name: Brake booster, price: 7600 }
+  - { id: wheel_speed_sensor, name: Wheel speed sensor, price: 1900 }
+  - { id: instrument_display, name: Instrument display, price: 16500, reman_price: 9200 }
+  - { id: key_cell, name: Key battery, price: 90 }
   - { id: wheel_bearing, name: Front wheel bearing, price: 2700 }
   - { id: balance_weights, name: Balance weights, price: 200 }
   - { id: lower_arm, name: Lower arm with bushes, price: 3600 }

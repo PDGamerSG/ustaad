@@ -454,7 +454,7 @@ faults:
     applies: all
     severity: soon
     rate: 9
-    symptoms: { no_crank: 0.85, dim_lights: 0.6, battery_light: 0.15, ev_not_ready: 0.45 }
+    symptoms: { no_crank: 0.85, dim_lights: 0.6, battery_light: 0.15, ev_not_ready: 0.45, heavy_steering: 0.08, display_blank: 0.12 }
     dtcs: { P0562: 0.45 }
     checks: { battery_load_fail: 0.95, charging_low: 0.05, starter_click: 0.15 }
     repair:
@@ -476,7 +476,7 @@ faults:
     applies: petrol
     severity: soon
     rate: 3
-    symptoms: { battery_light: 0.92, dim_lights: 0.65, no_crank: 0.45 }
+    symptoms: { battery_light: 0.92, dim_lights: 0.65, no_crank: 0.45, heavy_steering: 0.15, display_blank: 0.12 }
     dtcs: { P0562: 0.7 }
     checks: { charging_low: 0.95, battery_load_fail: 0.4, starter_click: 0.05 }
     repair:
@@ -537,6 +537,50 @@ faults:
         - Fit a fuse of the printed value. Never fit a larger fuse.
         - Reconnect the battery, switch on each circuit and check that no wire gets hot.
 
+  - id: display_failed
+    name: { en: "Failed instrument display", hi: "खराब मीटर डिस्प्ले", ta: "பழுதான மீட்டர் டிஸ்ப்ளே" }
+    owner: The screen behind the steering wheel has failed, so you cannot see your speed or the warnings.
+    system: Electrical
+    component: Instrument display
+    applies: all
+    severity: soon
+    rate: 3
+    symptoms: { display_blank: 0.95 }
+    dtcs: { U0155: 0.4 }
+    checks: { display_still_fails: 0.92, battery_load_fail: 0.06 }
+    repair:
+      minutes: 50
+      parts: [instrument_display]
+      tools: [Trim tool, Screwdriver set, Scan tool]
+      steps:
+        - Write down the kilometres before you start. They belong in the service record.
+        - Disconnect the battery.
+        - Remove the trim and the screws. Unplug the display.
+        - Clean the plug and try the old display once more.
+        - Fit the new display. Write the car data and the true kilometres with the scan tool.
+        - Check every warning lamp at ignition on.
+
+  - id: key_battery_empty
+    name: { en: "Empty key battery", hi: "चाबी की बैटरी खत्म", ta: "சாவியின் பேட்டரி தீர்ந்தது" }
+    owner: The small battery in the key is empty, so the car cannot find the key.
+    system: Electrical
+    component: Key
+    applies: all
+    severity: plan
+    rate: 4
+    symptoms: { key_not_found: 0.95, no_crank: 0.35 }
+    dtcs: {}
+    checks: { key_works_close: 0.93, battery_load_fail: 0.05 }
+    repair:
+      minutes: 5
+      parts: [key_cell]
+      tools: [Small screwdriver]
+      steps:
+        - Open the key at the slot. Do not scratch the circuit board.
+        - Fit a new cell of the same type. Look at the plus sign.
+        - Close the key and test the doors and the start button.
+        - Keep small cells away from children. They are dangerous if swallowed.
+
   - id: ac_gas_low
     name: { en: "AC gas leak", hi: "एसी गैस लीक", ta: "ஏசி கேஸ் கசிவு" }
     owner: The cooling gas in the AC has leaked out.
@@ -590,7 +634,7 @@ faults:
     applies: all
     severity: stop
     rate: 8
-    symptoms: { brake_squeal: 0.85, brake_grind: 0.6, soft_brake_pedal: 0.15 }
+    symptoms: { brake_squeal: 0.85, brake_grind: 0.6, soft_brake_pedal: 0.15, brake_light_red: 0.25 }
     dtcs: {}
     checks: { pads_thin: 0.96, disc_runout: 0.15, pedal_pumps_up: 0.05 }
     repair:
@@ -636,7 +680,7 @@ faults:
     applies: all
     severity: stop
     rate: 2
-    symptoms: { soft_brake_pedal: 0.95 }
+    symptoms: { soft_brake_pedal: 0.95, brake_light_red: 0.5 }
     dtcs: {}
     checks: { pedal_pumps_up: 0.92, pads_thin: 0.15 }
     repair:
@@ -651,13 +695,58 @@ faults:
         - Hold the pedal for one minute. It must not sink.
         - Test at walking speed before you go on the road.
 
+  - id: brake_booster_failed
+    name: { en: "Failed brake booster", hi: "खराब ब्रेक बूस्टर", ta: "பழுதான பிரேக் பூஸ்டர்" }
+    owner: The part that helps your foot press the brake has failed, so the car needs far more distance to stop.
+    system: Brakes
+    component: Brake booster
+    applies: petrol
+    severity: stop
+    rate: 2
+    symptoms: { hard_brake_pedal: 0.94, whistle: 0.2, rough_idle: 0.2 }
+    dtcs: {}
+    checks: { booster_no_drop: 0.94, spray_rpm_change: 0.2 }
+    repair:
+      minutes: 110
+      parts: [brake_booster]
+      tools: [Vacuum gauge, Spanner set, Brake bleeding kit]
+      steps:
+        - Check the vacuum hose and its valve first. A split hose gives the same fault.
+        - Disconnect the pedal rod and the vacuum hose.
+        - Move the master cylinder aside without opening the brake pipes, if there is room.
+        - Fit the new booster and connect the pedal rod with a new clip.
+        - Bleed the brakes if a pipe was opened.
+        - Repeat the pedal test. Then test the brakes in the yard before the road.
+
+  - id: wheel_speed_sensor_failed
+    name: { en: "Failed wheel speed sensor", hi: "खराब व्हील स्पीड सेंसर", ta: "பழுதான வீல் ஸ்பீட் சென்சார்" }
+    owner: A sensor at one wheel has failed. The normal brakes work, but the wheels can lock in an emergency stop.
+    system: Brakes
+    component: Wheel speed sensor
+    applies: all
+    severity: soon
+    rate: 4
+    symptoms: { abs_light: 0.95 }
+    dtcs: { C0035: 0.45, C0040: 0.45 }
+    checks: { wheel_speed_missing: 0.93, wheel_play_noise: 0.08 }
+    repair:
+      minutes: 40
+      parts: [wheel_speed_sensor]
+      tools: [Scan tool, Socket set, Car stands]
+      steps:
+        - Put the car on stands and remove the wheel.
+        - Clean the sensor and its ring first. Metal dust alone can stop the signal.
+        - Follow the cable and look for a break where it bends.
+        - Fit the new sensor and clip the cable as before.
+        - Clear the codes. Drive slowly and read all four wheel speeds again.
+
   # --- clutch --------------------------------------------------------------
   - id: clutch_worn
     name: { en: "Worn clutch", hi: "घिसा हुआ क्लच", ta: "தேய்ந்த கிளட்ச்" }
     owner: The clutch is worn out, so engine power does not reach the wheels.
     system: Transmission
     component: Clutch plate
-    applies: petrol
+    applies: manual
     severity: soon
     rate: 5
     symptoms: { clutch_slip: 0.93, low_power: 0.45, hard_gear: 0.25, poor_mileage: 0.3, burning_smell: 0.3 }
@@ -680,7 +769,7 @@ faults:
     owner: The clutch pedal linkage is out of adjustment, so the gears are hard to engage.
     system: Transmission
     component: Clutch linkage
-    applies: petrol
+    applies: manual
     severity: soon
     rate: 4
     symptoms: { hard_gear: 0.93 }
@@ -696,6 +785,146 @@ faults:
         - Replace the cable, or repair and bleed the fluid line.
         - Set the free play to the service value.
         - Check that all gears engage with the engine running.
+
+  # --- automatic gearboxes ----------------------------------------------------
+  - id: amt_actuator_fault
+    name: { en: "AMT gear actuator fault", hi: "AMT गियर एक्चुएटर खराब", ta: "AMT கியர் ஆக்சுவேட்டர் பழுது" }
+    owner: The motor that changes the gears for you does not move as it should.
+    system: Transmission
+    component: Gear actuator
+    applies: amt
+    severity: stop
+    rate: 4
+    symptoms: { auto_no_drive: 0.7, gearbox_warning: 0.75, auto_jerk: 0.4, hard_gear: 0.3 }
+    dtcs: { P0914: 0.4, P0900: 0.35, P0810: 0.15 }
+    checks: { amt_actuator_silent: 0.88, amt_clutch_wear_high: 0.08 }
+    repair:
+      minutes: 120
+      parts: [gear_actuator]
+      tools: [Scan tool, Socket set, Multimeter]
+      steps:
+        - Chock the wheels. Switch off the ignition and disconnect the battery.
+        - Check the fuse, the plug and the earth point of the actuator first.
+        - Remove the actuator bolts and pull it straight off the gearbox.
+        - Check that the shift fingers in the gearbox move by hand.
+        - Fit the new actuator and tighten the bolts to the service torque.
+        - Run the gear learning routine on the scan tool. Test every gear in the yard.
+
+  - id: amt_clutch_worn
+    name: { en: "Worn AMT clutch", hi: "घिसा हुआ AMT क्लच", ta: "தேய்ந்த AMT கிளட்ச்" }
+    owner: The clutch is worn out, so the car jerks and engine power does not reach the wheels.
+    system: Transmission
+    component: Clutch plate
+    applies: amt
+    severity: soon
+    rate: 5
+    symptoms: { clutch_slip: 0.75, auto_jerk: 0.7, low_power: 0.35, gearbox_warning: 0.35, burning_smell: 0.25 }
+    dtcs: { P0810: 0.4 }
+    checks: { amt_clutch_wear_high: 0.93, amt_actuator_silent: 0.06 }
+    repair:
+      minutes: 260
+      parts: [clutch_kit]
+      tools: [Gearbox jack, Clutch alignment tool, Torque wrench, Scan tool]
+      steps:
+        - Disconnect the battery and support the engine.
+        - Remove the actuator, then the gearbox with a jack.
+        - Check the flywheel for heat marks and the oil seal for leaks.
+        - Fit the plate, cover and release bearing as a set. Use the alignment tool.
+        - Refit the gearbox and the actuator.
+        - Run the clutch learning routine on the scan tool. Test on a slope.
+
+  - id: cvt_fluid_old
+    name: { en: "Old or low CVT fluid", hi: "पुराना या कम CVT फ्लूइड", ta: "பழைய அல்லது குறைந்த CVT திரவம்" }
+    owner: The fluid in the automatic gearbox is old or low, so the gearbox slips and shudders.
+    system: Transmission
+    component: CVT fluid
+    applies: cvt
+    severity: soon
+    rate: 6
+    symptoms: { auto_jerk: 0.8, low_power: 0.4, gearbox_warning: 0.35, clutch_slip: 0.3, hum_with_speed: 0.2, jerk_acceleration: 0.4 }
+    dtcs: { P0868: 0.3, P0218: 0.25, P0746: 0.15 }
+    checks: { cvt_fluid_bad: 0.93, cvt_metal: 0.07 }
+    repair:
+      minutes: 90
+      parts: [cvt_fluid]
+      tools: [Scan tool, Fluid pump, Torque wrench]
+      steps:
+        - Let the gearbox cool. Lift the car level on all four sides.
+        - Drain the fluid and measure how much comes out.
+        - Look for a leak at the drive shaft seals and the cooler pipes.
+        - Clean the magnets and change the filter.
+        - Fill with the CVT fluid that Renault names for this gearbox. Other fluid damages the belt.
+        - Set the level at the temperature in the service manual. Reset the fluid counter and test drive.
+
+  - id: cvt_belt_worn
+    name: { en: "Worn CVT belt or pulleys", hi: "घिसी हुई CVT बेल्ट या पुली", ta: "தேய்ந்த CVT பெல்ட் அல்லது புல்லி" }
+    owner: The belt inside the automatic gearbox is worn, so the car can lose drive on the road.
+    system: Transmission
+    component: CVT gearbox
+    applies: cvt
+    severity: stop
+    rate: 3
+    symptoms: { auto_no_drive: 0.6, auto_jerk: 0.6, clutch_slip: 0.55, low_power: 0.6, gearbox_warning: 0.5, check_engine_light: 0.4, hum_with_speed: 0.35, jerk_acceleration: 0.4 }
+    dtcs: { P0730: 0.35, P0746: 0.3, P0868: 0.25 }
+    checks: { cvt_metal: 0.92, cvt_fluid_bad: 0.6 }
+    repair:
+      minutes: 420
+      parts: [cvt_gearbox, cvt_fluid]
+      tools: [Gearbox jack, Scan tool, Torque wrench]
+      steps:
+        - Disconnect the battery and support the engine.
+        - Drain the fluid. Keep a sample with the metal bits for the claim.
+        - Remove the drive shafts and the gearbox with a jack.
+        - Flush or replace the fluid cooler, so that old metal does not enter the new gearbox.
+        - Fit the exchange gearbox and tighten to the service torque.
+        - Fill with the right CVT fluid. Run the learning routine and test drive.
+
+  # --- steering ---------------------------------------------------------------
+  - id: eps_fault
+    name: { en: "Electric power steering fault", hi: "इलेक्ट्रिक पावर स्टीयरिंग खराब", ta: "எலக்ட்ரிக் பவர் ஸ்டீயரிங் பழுது" }
+    owner: The motor that helps you steer has stopped, so the steering can turn heavy without warning.
+    system: Steering
+    component: Steering motor and sensor
+    applies: all
+    severity: stop
+    rate: 3
+    symptoms: { heavy_steering: 0.92, steering_light: 0.75 }
+    dtcs: { U0131: 0.35 }
+    checks: { eps_code_stored: 0.92, battery_load_fail: 0.1 }
+    repair:
+      minutes: 130
+      parts: [steering_column]
+      tools: [Scan tool, Multimeter, Torque wrench]
+      steps:
+        - Measure the 12 V battery first. Low voltage alone can switch the steering help off.
+        - Check the fuse, the plug and the earth point of the steering unit.
+        - Disconnect the battery and wait ten minutes, because the airbag is close.
+        - Hold the steering wheel straight and mark the shaft. Remove the column.
+        - Fit the new column and tighten the shaft bolt to the service torque.
+        - Set the steering angle to zero with the scan tool. Test in the yard before the road.
+
+  - id: steering_joint_worn
+    name: { en: "Worn steering joint", hi: "घिसा हुआ स्टीयरिंग जॉइंट", ta: "தேய்ந்த ஸ்டீயரிங் ஜாயிண்ட்" }
+    owner: A joint between the steering and a front wheel is worn. If it breaks, the car cannot be steered.
+    system: Steering
+    component: Steering rod end
+    applies: all
+    severity: stop
+    rate: 3
+    symptoms: { loose_steering: 0.88, suspension_knock: 0.45, steering_vibration: 0.2, pulls_one_side: 0.25 }
+    dtcs: {}
+    checks: { steering_joint_play: 0.94, wheel_play_noise: 0.15, tyre_edge_wear: 0.4 }
+    repair:
+      minutes: 60
+      parts: [tie_rod_end]
+      tools: [Joint puller, Torque wrench, Car stands]
+      steps:
+        - Put the car on stands and remove the wheel.
+        - Count the threads that show, so that the new joint goes to the same place.
+        - Loosen the lock nut and press the joint out with a puller.
+        - Fit the new joint and a new nut. Tighten to the service torque.
+        - Check the joint on the other side.
+        - Set the wheel alignment before the car goes back.
 
   # --- wheels and suspension -----------------------------------------------
   - id: wheel_bearing_worn
@@ -751,7 +980,7 @@ faults:
     applies: all
     severity: soon
     rate: 7
-    symptoms: { tyre_warning: 0.93, pulls_one_side: 0.5, steering_vibration: 0.15 }
+    symptoms: { tyre_warning: 0.93, pulls_one_side: 0.5, steering_vibration: 0.15, heavy_steering: 0.15 }
     dtcs: {}
     checks: { tyre_under_pressure: 0.96, tyre_edge_wear: 0.3 }
     repair:

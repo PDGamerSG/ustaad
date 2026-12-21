@@ -155,6 +155,11 @@ SAYINGS = [
     "brakes are not working, pedal goes to the floor",
     "strong petrol smell and smoke from the bonnet",
     "डैशबोर्ड से जलने की बू आ रही है",
+    "There is no check engine light and I don't see any white smoke, but it won't start",
+    "The transmission suddenly began to slip. Brakes are not working!",
+    "transmission is new. the car did slip",
+    "the transmission was not slipping, no airflow from the blower",
+    "not sure why, brakes squeal",
     "गाड़ी मेंmisfireहै कोडP0299नहीं",
 ]
 
@@ -228,7 +233,7 @@ def make_fixture() -> dict:
                 "dtcs": find_dtcs(text, k),
             }
             for text in SAYINGS
-            for v in ("kiger-10t", "kiger-ev")
+            for v in ("kiger-10t", "kiger-10t-cvt", "kiger-ev")
         ],
     }
 

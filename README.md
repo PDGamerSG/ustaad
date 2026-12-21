@@ -6,6 +6,7 @@ Built for RENNOVERSITY 2026-27. Student prototype, not a Renault product.
 
 - [Research](docs/research.md): the hackathon, past winners, Renault in India, partners, market
 - [Product plan](docs/product-plan.md): users, architecture, pilot, business model
+- [Evidence](docs/evidence.md): the test on real complaints, with its limits
 - [In the car](docs/in-car.md): signals, the bridge, driver rules, the way into a Renault
 - [Ideas](docs/ideas.md): what to build next, ranked, and what was left out
 
@@ -77,13 +78,31 @@ cd api && uv run python -m ustaad.translate_seed te kn ml
 
 The graph decides and the language model only talks. Claude maps words to symptoms that exist in the graph. A deterministic engine ranks the faults, picks the check with the most information per minute, and needs at least one physical check to agree before it names a fault. If it stays unsure after eight checks, it hands over to a person with the full job card. High voltage steps stay locked on the server until each safety point is confirmed. A phone without a network does not hold them and says so.
 
-Measure the engine on simulated cars:
+### On real complaints
+
+[7931 complaints](docs/evidence.md) that car owners sent to the US road safety agency name the vehicle system at fault. From the words alone, with no key and no network model, Ustaad has to look at the right system. The words were tuned on seven models and tested on seven others:
+
+| 4304 complaints about cars that were not used for tuning | Ustaad | Trained word classifier |
+| --- | --- | --- |
+| Right system first | 80% | 60% |
+| The same, as an average over seven systems | 70% | 43% |
+| Quiet when the fault is outside its graph | 91% | cannot stay quiet |
+
+Ustaad understood 56% of these complaints and compares only on those. For the rest it asks. The texts are American English, so this is no proof for Indian languages or Renault cars.
+
+```bash
+cd api && uv run python -m ustaad.realworld
+```
+
+### On simulated cars
 
 ```bash
 cd api && uv run python -m ustaad.evaluate
 ```
 
-On 6000 simulated cars: 88% right fault, 2% wrong, 9% sent to the hotline. A mechanic does 1.95 checks per car, or 1.71 when the car sends its signals. The cars are simulated from the same graph and have one fault each, so this tests the logic and not accuracy on real cars.
+On 6000 simulated cars: 89% right fault, 2% wrong, 9% sent to the hotline. A mechanic does 1.94 checks per car, or 1.72 when the car sends its signals. The cars are simulated from the same graph and have one fault each, so this tests the logic and not accuracy on real cars.
+
+### Safety
 
 Three rules keep this safe:
 
@@ -119,6 +138,7 @@ api/ustaad/skills.py   skill record of one mechanic
 api/ustaad/auth.py     workshop sign-in
 api/ustaad/insights.py emerging-fault radar
 api/ustaad/language.py understanding and translation
+api/ustaad/realworld.py test on real complaints
 api/ustaad/voice.py    speech
 bridge/                reads a car (OBD-II, KUKSA) for the in-car screen
 web/                   Next.js app
