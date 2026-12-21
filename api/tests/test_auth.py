@@ -2,7 +2,15 @@ import time
 
 import pytest
 
-from ustaad.auth import BRAND, DEMO_CODE, MAX_FAILURES, TOKEN_SECONDS, Auth, TooManyAttempts
+from ustaad.auth import (
+    BRAND,
+    DEMO_CODE,
+    MAX_FAILURES,
+    MAX_FAILURES_OF_ALL,
+    TOKEN_SECONDS,
+    Auth,
+    TooManyAttempts,
+)
 from ustaad.config import Settings
 
 
@@ -41,9 +49,14 @@ def test_tokens_end(monkeypatch):
 def test_guessing_is_slowed_down():
     auth = make()
     for _ in range(MAX_FAILURES):
-        assert auth.sign_in("ws-tn-1", "0000") is None
+        assert auth.sign_in("ws-tn-1", "0000", "a") is None
     with pytest.raises(TooManyAttempts):
-        auth.sign_in("ws-tn-1", DEMO_CODE)
+        auth.sign_in("ws-tn-1", DEMO_CODE, "a")
+    assert auth.sign_in("ws-tn-1", DEMO_CODE, "b")  # the others can still work
+    for i in range(MAX_FAILURES_OF_ALL - MAX_FAILURES):
+        assert auth.sign_in("ws-tn-1", "0000", f"address {i}") is None
+    with pytest.raises(TooManyAttempts):
+        auth.sign_in("ws-tn-1", DEMO_CODE, "c")
     assert auth.sign_in("ws-mh-1", DEMO_CODE)
 
 

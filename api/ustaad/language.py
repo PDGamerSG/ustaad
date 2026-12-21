@@ -9,6 +9,7 @@ provider, and the last fallback needs no network at all.
 import json
 import logging
 import re
+import time
 import unicodedata
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -52,10 +53,12 @@ ENGLISH_NAMES = {
 }
 
 TAMIL_SIGNS = "".join(map(chr, range(0x0BBE, 0x0BCE)))
-DTC_PATTERN = re.compile(r"\b[PCBU][0-3][0-9A-F]{3}\b", re.IGNORECASE)
+DTC_PATTERN = re.compile(r"\b[PCBU][0-3][0-9A-F]{3}\b", re.IGNORECASE | re.ASCII)
 SARVAM_URL = "https://api.sarvam.ai"
 TIMEOUT = 20.0
 CACHE_LIMIT = 20_000
+REST_SECONDS = 60
+"""After a failed translation the providers of that language are left alone this long."""
 
 PROVIDER_ERRORS = (
     anthropic.AnthropicError,
@@ -102,7 +105,7 @@ def _contains(text: str, phrase: str) -> bool:
     # Short words must match in full ("ac" is not in "back"). Longer ones match as a
     # prefix, so that "vibrat" finds "vibrates" and "vibration".
     end = r"\b" if len(phrase) <= 5 else ""
-    return re.search(rf"\b{re.escape(phrase)}{end}", text) is not None
+    return re.search(rf"\b{re.escape(phrase)}{end}", text, re.ASCII) is not None
 
 
 def match_symptoms(text: str, knowledge: Knowledge, variant_id: str) -> list[str]:
@@ -237,15 +240,18 @@ class Language:
         )
         self._stored = {lang: load_translations(lang) for lang in LANGUAGES if lang != "en"}
         self._cache: dict[tuple[str, str], str] = {}
+        self._rest_until: dict[str, float] = {}
 
     @property
     def can_translate(self) -> bool:
         return bool(self._sarvam or self.models)
 
-    def understand(self, text: str, knowledge: Knowledge, variant_id: str) -> Understanding:
+    def understand(
+        self, text: str, knowledge: Knowledge, variant_id: str, *, paid: bool = True
+    ) -> Understanding:
         dtcs = find_dtcs(text, knowledge)
         allowed = {s.id for s in knowledge.symptoms_for(variant_id)}
-        for name, model in self.models.items():
+        for name, model in self.models.items() if paid else ():
             try:
                 pick = model.ask(_understand_prompt(knowledge, variant_id), text, SymptomPick)
             except PROVIDER_ERRORS as error:
@@ -270,10 +276,11 @@ class Language:
             for i, e in zip(items, english, strict=True)
         ]
         missing = list(dict.fromkeys(e for o, e in zip(out, english, strict=True) if o is None))
-        if missing:
-            found = self.translate(missing, lang)
-            out = [o or found.get(e, e) for o, e in zip(out, english, strict=True)]
-        return out
+        if not missing:
+            return out
+        resting = time.monotonic() < self._rest_until.get(lang, 0)
+        found = {} if resting else self.translate(missing, lang)
+        return [o or found.get(e, e) for o, e in zip(out, english, strict=True)]
 
     def translate(self, texts: list[str], lang: str) -> dict[str, str]:
         providers: list[tuple[str, Callable[[], list[str]]]] = []
@@ -307,4 +314,5 @@ class Language:
             found = dict(zip(texts, result, strict=True))
             self._cache.update({(lang, source): target for source, target in found.items()})
             return found
+        self._rest_until[lang] = time.monotonic() + REST_SECONDS
         return {}

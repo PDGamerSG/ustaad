@@ -50,16 +50,14 @@ it("reads the format that the API writes", () => {
 
 describe("repairs without a network", () => {
   it("keeps high voltage steps locked", () => {
-    const locked = engine.repair("ev_interlock_open", [])!;
-    expect(locked.locked).toBe(true);
+    const locked = engine.repair("ev_interlock_open")!;
+    expect(locked.locked && locked.needs_network).toBe(true);
     expect(locked.steps).toEqual([]);
-    const ids = locked.safety.map((s) => s.id);
-    expect(engine.repair("ev_interlock_open", ids.slice(1))!.locked).toBe(true);
-    expect(engine.repair("ev_interlock_open", ids)!.steps.length).toBeGreaterThan(3);
+    expect(locked.safety.length).toBeGreaterThan(3);
   });
 
   it("speaks the language of the bundle", () => {
-    const repair = engine.repair("boost_hose_leak", [])!;
+    const repair = engine.repair("boost_hose_leak")!;
     expect(repair.steps[0].text).toMatch(/[\u0900-\u097f]/);
     expect(repair.steps[0].text_en).toBe("Let the turbo area cool fully.");
   });

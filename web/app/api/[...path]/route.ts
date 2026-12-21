@@ -2,14 +2,14 @@
 
 import { cookies } from "next/headers";
 
-import { accountFor, accounts, API_URL } from "@/lib/server";
+import { accountFor, accounts, API_URL, clientHeaders } from "@/lib/server";
 
 async function forward(request: Request, context: { params: Promise<{ path: string[] }> }) {
   const { path } = await context.params;
   const target = new URL(path.map(encodeURIComponent).join("/"), `${API_URL}/`);
   target.search = new URL(request.url).search;
 
-  const headers = new Headers();
+  const headers = new Headers(clientHeaders(request));
   const type = request.headers.get("content-type");
   if (type) headers.set("content-type", type);
   const token = (await cookies()).get(accounts[accountFor(path)].cookie)?.value;

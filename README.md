@@ -64,6 +64,7 @@ Copy `.env.example` to `.env` and fill in what you have.
 | `MUSE_API_KEY` | Second choice if Claude is not available |
 | `SARVAM_API_KEY` | Speech recognition, speech output and translation in Indian languages |
 | `GNANI_API_KEY` | Second choice for speech recognition |
+| `PROXY_HOPS`, `PAID_CALLS_PER_HOUR` | Limits per person, and a ceiling for paid calls. Above it the built-in matcher answers |
 | `WORKSHOP_CODES`, `BRAND_CODE`, `SECRET_KEY` | Real sign-in codes for workshops and the manufacturer instead of the demo code. The console is then private |
 
 Hindi and Tamil repair steps are included. Store them in the other languages you need. This runs once and the result can be corrected by hand:
@@ -74,7 +75,7 @@ cd api && uv run python -m ustaad.translate_seed te kn ml
 
 ## How it decides
 
-The graph decides and the language model only talks. Claude maps words to symptoms that exist in the graph. A deterministic engine ranks the faults, picks the check with the most information per minute, and needs at least one physical check to agree before it names a fault. If it stays unsure after eight checks, it hands over to a person with the full job card. High voltage steps stay locked on the server until each safety point is confirmed.
+The graph decides and the language model only talks. Claude maps words to symptoms that exist in the graph. A deterministic engine ranks the faults, picks the check with the most information per minute, and needs at least one physical check to agree before it names a fault. If it stays unsure after eight checks, it hands over to a person with the full job card. High voltage steps stay locked on the server until each safety point is confirmed. A phone without a network does not hold them and says so.
 
 Measure the engine on simulated cars:
 
@@ -102,7 +103,7 @@ Three rules keep this safe:
 - Job history in the console is synthetic. One cluster is planted to show how the radar works.
 - Prices are illustrative.
 - All repair text is stored in Hindi and Tamil, so both work without a key. Tests check that numbers and warnings survive, but a native-speaking technician still has to review the wording before field use.
-- Without `WORKSHOP_CODES` every workshop accepts the demo code 1234. Set real codes and a `SECRET_KEY` before others can reach the app, because closed jobs change what the graph learns.
+- Without `WORKSHOP_CODES` every workshop accepts the demo code 1234. Set long codes, a `BRAND_CODE` and a `SECRET_KEY` before others can reach the app, because closed jobs change what the graph learns.
 
 ## Layout
 

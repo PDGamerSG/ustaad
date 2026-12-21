@@ -271,7 +271,7 @@ function Result({ bundle, engine, round, onNext }: ResultProps) {
   const mine = cost(round.observations.answers.map((a) => a.check_id));
   const ustaad = cost(ustaadPath(engine, round.car));
   const proof = Object.keys(fault.checks).sort((a, b) => fault.checks[b] - fault.checks[a])[0];
-  const repair = engine.repair(fault.id, [])!;
+  const repair = engine.repair(fault.id)!;
   return (
     <>
       <div className="flex-1 px-5 pt-7 pb-6 sm:px-8 sm:pt-10" role="status">

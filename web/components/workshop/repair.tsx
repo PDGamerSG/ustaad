@@ -41,13 +41,13 @@ export function Repair({ candidate }: { candidate: Candidate }) {
     );
   }
   return data.locked ? (
-    <SafetyGate items={data.safety} />
+    <SafetyGate items={data.safety} offline={data.needs_network} />
   ) : (
     <Steps key={candidate.fault_id} candidate={candidate} repair={data} />
   );
 }
 
-function SafetyGate({ items }: { items: RepairData["safety"] }) {
+function SafetyGate({ items, offline }: { items: RepairData["safety"]; offline?: boolean }) {
   const t = useText();
   const set = useApp((s) => s.set);
   const [done, setDone] = useState<string[]>([]);
@@ -83,8 +83,13 @@ function SafetyGate({ items }: { items: RepairData["safety"] }) {
         </ul>
       </div>
       <div className="sticky bottom-0 z-10 grid bg-dado p-4 sm:p-8">
+        {offline && (
+          <p role="alert" className="mb-3 text-lg font-semibold text-white">
+            {t("safetyOffline")}
+          </p>
+        )}
         <Button
-          disabled={done.length < items.length}
+          disabled={offline || done.length < items.length}
           onClick={() => set({ safety: done })}
           className="min-h-16 rounded-xl bg-marigold text-lg font-semibold text-foreground hover:bg-marigold/90"
         >

@@ -41,7 +41,7 @@ export type OfflineFault = {
 };
 
 /** Must match FORMAT in api/ustaad/offline.py. */
-export const FORMAT = 3;
+export const FORMAT = 4;
 
 export type Bundle = {
   format: number;
@@ -335,15 +335,15 @@ export class OfflineEngine {
     return result(topP >= LIKELY && confirmed ? "diagnosed" : "handover");
   }
 
-  /** The same lock as on the server: no high voltage steps before every point is confirmed. */
-  repair(faultId: string, confirmed: string[]): Repair | null {
+  /** High voltage steps never leave the server without the safety answers, so not here. */
+  repair(faultId: string): Repair | null {
     const f = this.faults.get(faultId);
     if (!f) return null;
-    const safety = f.hv ? this.b.safety : [];
-    if (!safety.every((s) => confirmed.includes(s.id))) {
-      return { locked: true, safety, minutes: null, tools: [], steps: [], parts: [] };
+    if (f.hv) {
+      const nothing = { minutes: null, tools: [], steps: [], parts: [] };
+      return { locked: true, needs_network: true, safety: this.b.safety, ...nothing };
     }
-    return { locked: false, safety, ...f.repair };
+    return { locked: false, safety: [], ...f.repair };
   }
 
   // --- words --------------------------------------------------------------
@@ -394,6 +394,6 @@ function contains(text: string, word: string): boolean {
     return text.includes(phrase);
   }
   const escaped = phrase.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
-  const end = phrase.length <= 5 ? "(?![\\p{L}\\p{N}_])" : "";
-  return new RegExp(`(?<![\\p{L}\\p{N}_])${escaped}${end}`, "u").test(text);
+  const end = phrase.length <= 5 ? "\\b" : "";
+  return new RegExp(`\\b${escaped}${end}`).test(text);
 }

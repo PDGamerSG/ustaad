@@ -22,6 +22,12 @@ def test_bundle_speaks_the_language(client):  # noqa: F811
     assert b["catalog"]["languages"]
 
 
+def test_high_voltage_steps_stay_on_the_server(client):  # noqa: F811
+    faults = client.get("/offline").json()["faults"]
+    assert {f["hv"] for f in faults} == {True, False}
+    assert all(bool(f["repair"]["steps"]) != f["hv"] for f in faults)
+
+
 def test_a_job_sent_twice_counts_once(client):  # noqa: F811
     me, day = sign_in(client), datetime.now(UTC) - timedelta(days=2)
     job = {**JOB, "id": str(uuid4()), "closed_at": day.isoformat()}

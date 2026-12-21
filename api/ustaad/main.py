@@ -7,7 +7,17 @@ from secrets import choice, token_urlsafe
 from typing import Annotated, Literal, Self
 from uuid import UUID, uuid4
 
-from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
+from fastapi import (
+    Depends,
+    FastAPI,
+    File,
+    Form,
+    Header,
+    HTTPException,
+    Request,
+    UploadFile,
+    params,
+)
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import AfterValidator, AwareDatetime, BaseModel, Field, model_validator
 
@@ -16,6 +26,7 @@ from ustaad.auth import BRAND, TOKEN_SECONDS, Auth, TooManyAttempts
 from ustaad.config import get_settings
 from ustaad.engine import Answer, Diagnosis, Engine, Observations, Sign
 from ustaad.language import LANGUAGES, Language, Understanding
+from ustaad.limits import HOUR, Limiter, client_of
 from ustaad.models import (
     Booking,
     BookingStatus,
@@ -45,6 +56,7 @@ MAX_OFFLINE_DAYS = 30
 MAX_OPEN_BOOKINGS = 50
 MAX_MECHANICS = 100
 MAX_FLEET_CARS = 100
+MAX_PAID_CALLS_PER_MINUTE = 30
 # No letters or digits that look or sound alike on the phone.
 CODE_LETTERS = "ACDEFHJKLMNPRTUVWXY34679"
 LABOUR_PER_HOUR = 700  # illustrative, in rupees
@@ -58,6 +70,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.language = Language(settings)
     app.state.voice = Voice(settings)
     app.state.auth = Auth(settings)
+    app.state.limiter = Limiter()
     yield
     app.state.store.close()
 
@@ -93,6 +106,45 @@ def get_auth(request: Request) -> Auth:
 
 
 AuthDep = Annotated[Auth, Depends(get_auth)]
+
+
+def get_limiter(request: Request) -> Limiter:
+    return request.app.state.limiter
+
+
+LimiterDep = Annotated[Limiter, Depends(get_limiter)]
+
+
+def get_client(request: Request, x_forwarded_for: Annotated[str, Header()] = "") -> str:
+    peer = request.client.host if request.client else ""
+    return client_of(x_forwarded_for, peer, get_settings().proxy_hops)
+
+
+ClientDep = Annotated[str, Depends(get_client)]
+
+
+def at_most(times: int, what: str, seconds: int = HOUR) -> params.Depends:
+    def check(limiter: LimiterDep, client: ClientDep) -> None:
+        if not limiter.allow(what, client, times, seconds):
+            raise HTTPException(429, "too many requests, try again later")
+
+    return Depends(check)
+
+
+def may_use_paid(limiter: LimiterDep, client: ClientDep) -> bool:
+    """Paid services have a limit per person and one for everybody together."""
+    everybody = get_settings().paid_calls_per_hour
+    return limiter.allow("paid", client, MAX_PAID_CALLS_PER_MINUTE, 60) and limiter.allow(
+        "paid", "everybody", everybody, HOUR
+    )
+
+
+PaidDep = Annotated[bool, Depends(may_use_paid)]
+
+
+def paid_only(paid: PaidDep) -> None:
+    if not paid:
+        raise HTTPException(429, "too many requests, try again later")
 
 
 def signed_in_workshop(
@@ -213,10 +265,12 @@ class UnderstandIn(BaseModel):
 
 
 @app.post("/understand")
-def understand(body: UnderstandIn, store: StoreDep, language: LanguageDep) -> Understanding:
+def understand(
+    body: UnderstandIn, store: StoreDep, language: LanguageDep, paid: PaidDep
+) -> Understanding:
     k = store.knowledge()
     _require([body.variant_id], k.variants, "variant")
-    return language.understand(body.text, k, body.variant_id)
+    return language.understand(body.text, k, body.variant_id, paid=paid)
 
 
 class DiagnoseIn(Observations):
@@ -401,9 +455,9 @@ def repair(body: RepairIn, store: StoreDep, language: LanguageDep) -> RepairOut:
 # --- workshop sign-in --------------------------------------------------------
 
 
-def _token(auth: Auth, account: str, code: str) -> str:
+def _token(auth: Auth, account: str, code: str, client: str) -> str:
     try:
-        token = auth.sign_in(account, code)
+        token = auth.sign_in(account, code, client)
     except TooManyAttempts as error:
         raise HTTPException(429, "too many wrong codes, wait a minute") from error
     if token is None:
@@ -423,9 +477,9 @@ class SignInOut(BaseModel):
 
 
 @app.post("/workshop/sign-in")
-def sign_in(body: SignInIn, store: StoreDep, auth: AuthDep) -> SignInOut:
+def sign_in(body: SignInIn, store: StoreDep, auth: AuthDep, client: ClientDep) -> SignInOut:
     _require([body.workshop_id], store.knowledge().workshops, "workshop")
-    token = _token(auth, body.workshop_id, body.code)
+    token = _token(auth, body.workshop_id, body.code, client)
     return SignInOut(token=token, workshop_id=body.workshop_id, seconds=TOKEN_SECONDS)
 
 
@@ -439,8 +493,8 @@ class BrandSignInOut(BaseModel):
 
 
 @app.post("/brand/sign-in")
-def brand_sign_in(body: BrandSignInIn, auth: AuthDep) -> BrandSignInOut:
-    return BrandSignInOut(token=_token(auth, BRAND, body.code), seconds=TOKEN_SECONDS)
+def brand_sign_in(body: BrandSignInIn, auth: AuthDep, client: ClientDep) -> BrandSignInOut:
+    return BrandSignInOut(token=_token(auth, BRAND, body.code, client), seconds=TOKEN_SECONDS)
 
 
 @app.get("/brand/me", dependencies=[Depends(signed_in_brand)])
@@ -480,7 +534,7 @@ class CaseOut(BaseModel):
     """Confirmed repairs of this fault on this variant, this job included."""
 
 
-@app.post("/cases", status_code=201)
+@app.post("/cases", status_code=201, dependencies=[at_most(120, "cases")])
 def close_case(body: CaseIn, store: StoreDep, workshop: WorkshopDep) -> CaseOut:
     k = store.knowledge()
     _require([body.variant_id], k.variants, "variant")
@@ -893,13 +947,13 @@ def repair_cost(k: Knowledge, fault: Fault) -> tuple[int, int]:
 
 
 @app.post("/triage")
-def triage(body: TriageIn, store: StoreDep, language: LanguageDep) -> TriageOut:
+def triage(body: TriageIn, store: StoreDep, language: LanguageDep, paid: PaidDep) -> TriageOut:
     k = store.knowledge()
     _require([body.variant_id], k.variants, "variant")
     _require(body.symptoms, k.symptoms, "symptom")
     symptoms, dtcs = list(dict.fromkeys(body.symptoms)), []
     if body.text.strip():
-        heard = language.understand(body.text, k, body.variant_id)
+        heard = language.understand(body.text, k, body.variant_id, paid=paid)
         symptoms = list(dict.fromkeys(symptoms + heard.symptoms))
         dtcs = heard.dtcs
     if not symptoms and not dtcs:
@@ -1088,7 +1142,7 @@ def _since() -> datetime:
     return datetime.now(UTC) - timedelta(days=BOOKING_DAYS)
 
 
-@app.post("/bookings", status_code=201)
+@app.post("/bookings", status_code=201, dependencies=[at_most(20, "bookings")])
 def book(body: BookingIn, store: StoreDep) -> BookingOut:
     """Tell a workshop that a car is coming. No name or phone number is asked."""
     k = store.knowledge()
@@ -1323,7 +1377,7 @@ def _add_fleet_car(store: Store, owner: Fleet, label: str, variant_id: str, **st
     return car
 
 
-@app.post("/fleets", status_code=201)
+@app.post("/fleets", status_code=201, dependencies=[at_most(10, "fleets")])
 def make_fleet(body: FleetIn, store: StoreDep) -> FleetMade:
     name = body.name.strip()
     if not name:
@@ -1633,7 +1687,7 @@ def graph(fault_id: str, store: StoreDep) -> Graph:
 # --- voice -------------------------------------------------------------------
 
 
-@app.post("/voice/transcribe")
+@app.post("/voice/transcribe", dependencies=[Depends(paid_only)])
 def transcribe(
     voice: VoiceDep,
     audio: Annotated[UploadFile, File()],
@@ -1660,7 +1714,7 @@ class SpeakIn(BaseModel):
     lang: Lang = "en"
 
 
-@app.post("/voice/speak")
+@app.post("/voice/speak", dependencies=[Depends(paid_only)])
 def speak(body: SpeakIn, voice: VoiceDep) -> dict:
     if not voice.can_speak:
         raise HTTPException(503, "no speech provider is configured")

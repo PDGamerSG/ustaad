@@ -97,9 +97,7 @@ export async function answerOffline(path: string, body?: unknown): Promise<unkno
     case "/diagnose":
       return loaded.engine.diagnose(request as unknown as Observations);
     case "/repair":
-      return (
-        loaded.engine.repair(request.fault_id as string, request.confirmed as string[]) ?? undefined
-      );
+      return loaded.engine.repair(request.fault_id as string) ?? undefined;
     default:
       return undefined;
   }
