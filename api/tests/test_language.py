@@ -5,7 +5,14 @@ import pytest
 
 from ustaad.config import Settings
 from ustaad.knowledge import load_seed
-from ustaad.language import Language, SarvamTranslator, SymptomPick, Translations, match_symptoms
+from ustaad.language import (
+    Language,
+    SarvamTranslator,
+    SymptomPick,
+    Translations,
+    find_dtcs,
+    match_symptoms,
+)
 from ustaad.voice import Voice, VoiceError
 
 K = load_seed()
@@ -177,3 +184,25 @@ def test_translate_seed_keeps_corrections(monkeypatch, tmp_path):
     stored = json.loads(path.read_text(encoding="utf-8"))
     assert stored[step] == "corrected"
     assert stored.keys() >= set(translate_seed.collect(K, "hi"))
+
+
+def test_a_code_next_to_hindi_or_tamil_letters_is_found():
+    assert find_dtcs("P0299नहीं", K) == ["P0299"]
+    assert find_dtcs("குறியீடுP0299", K) == ["P0299"]
+    assert find_dtcs("XP0299", K) == []
+
+
+def test_a_broken_translator_is_not_asked_again_at_once():
+    language = Language(Settings(_env_file=None))
+
+    class Broken:
+        calls = 0
+
+        def ask(self, *_):
+            Broken.calls += 1
+            raise ValueError
+
+    language.models = {"claude": Broken()}
+    assert language.localise(["Wait"], "te") == ["Wait"]
+    assert language.localise(["Wait"], "te") == ["Wait"]
+    assert Broken.calls == 1
