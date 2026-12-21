@@ -12,7 +12,7 @@ The US road safety agency NHTSA publishes complaints of car owners through a [pu
 
 - small cars and small SUVs, built 2014 to 2022,
 - only complaints with one system, because the others have no single right answer,
-- 11 names of vehicle systems, joined into seven areas: engine, gearbox, electrical, brakes, steering, suspension, wheels,
+- 12 names of vehicle systems, joined into seven areas: engine, gearbox, electrical, brakes, steering, suspension, wheels,
 - complaints about airbags, seat belts, doors or lane keeping as "outside the graph". The right answer there is no answer.
 
 The name of the system can appear in the text when an official has added a recall number. That part is removed. The texts are not in this repository. The command downloads them.
