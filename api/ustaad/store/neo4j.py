@@ -152,13 +152,15 @@ class Neo4jStore:
         # Property values cannot be maps, so text by language is stored as JSON.
         self._write(
             "UNWIND $rows AS row MERGE (n:Symptom {id: row.id}) "
-            "SET n.name = row.en, n.name_json = row.name, n.words_json = row.words",
+            "SET n.name = row.en, n.name_json = row.name, n.words_json = row.words, "
+            "n.check_first = row.check_first",
             rows=[
                 {
                     "id": s.id,
                     "en": s.name["en"],
                     "name": json.dumps(s.name, ensure_ascii=False),
                     "words": json.dumps(s.words, ensure_ascii=False),
+                    "check_first": s.check_first,
                 }
                 for s in k.symptoms.values()
             ],
@@ -169,7 +171,8 @@ class Neo4jStore:
         )
         self._write(
             "UNWIND $rows AS row MERGE (n:Check {id: row.id}) "
-            "SET n.name = row.en, n.ask_json = row.ask, n.how = row.how, n.minutes = row.minutes",
+            "SET n.name = row.en, n.ask_json = row.ask, n.how = row.how, "
+            "n.minutes = row.minutes, n.runs_engine = row.runs_engine",
             rows=[
                 {
                     "id": c.id,
@@ -177,6 +180,7 @@ class Neo4jStore:
                     "ask": json.dumps(c.ask, ensure_ascii=False),
                     "how": c.how,
                     "minutes": c.minutes,
+                    "runs_engine": c.runs_engine,
                 }
                 for c in k.checks.values()
             ],
@@ -328,7 +332,7 @@ class Neo4jStore:
                 ),
                 "symptoms": rows(
                     "MATCH (n:Symptom) RETURN n.id AS id, n.name_json AS name, "
-                    "n.words_json AS words ORDER BY n.name",
+                    "n.words_json AS words, n.check_first AS check_first ORDER BY n.name",
                     "name",
                     "words",
                 ),
@@ -338,7 +342,8 @@ class Neo4jStore:
                 ),
                 "checks": rows(
                     "MATCH (n:Check) RETURN n.id AS id, n.ask_json AS ask, n.how AS how, "
-                    "n.minutes AS minutes ORDER BY id",
+                    "n.minutes AS minutes, coalesce(n.runs_engine, false) AS runs_engine "
+                    "ORDER BY id",
                     "ask",
                 ),
                 "safety": rows(

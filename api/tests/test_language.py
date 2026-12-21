@@ -38,6 +38,15 @@ class FakeModel:
         ("kwid-10", "டிராஃபிக்ல வண்டி சூடாகிறது", {"overheating"}),
         ("kiger-ev", "car is not charging and range is low", {"ev_no_charge", "ev_range_drop"}),
         ("kwid-10", "I want to go back to Chennai", set()),
+        ("kwid-10", "brakes are not working", {"soft_brake_pedal"}),
+        ("kwid-10", "the brakes failed", {"soft_brake_pedal"}),
+        ("kwid-10", "brake pedal goes to the floor", {"soft_brake_pedal"}),
+        ("kwid-10", "engine is on fire", {"burning_smell"}),
+        ("kiger-ev", "there is a burning smell", {"burning_smell"}),
+        ("kwid-10", "बोनट से धुआँ निकल रहा है", {"burning_smell"}),
+        ("kwid-10", "வண்டியில் எரியும் வாசனை வருது", {"burning_smell"}),
+        ("kwid-10", "strong smell of petrol inside the car", {"fuel_smell"}),
+        ("kiger-ev", "I got an electric shock from the door", {"ev_shock"}),
     ],
 )  # fmt: skip
 def test_offline_matcher(variant, text, expected):

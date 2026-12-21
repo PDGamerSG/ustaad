@@ -17,7 +17,7 @@ faults:
     severity: soon
     rate: 9
     symptoms: { jerk_acceleration: 0.75, rough_idle: 0.5, low_power: 0.45, poor_mileage: 0.5, check_engine_light: 0.45, crank_no_start: 0.25 }
-    dtcs: { P0300: 0.45, P0301: 0.15, P0302: 0.15, P0303: 0.15 }
+    dtcs: { P0300: 0.45, P0301: 0.15, P0302: 0.15, P0303: 0.15, P0304: 0.1 }
     checks: { plug_worn_look: 0.92, coil_swap_moves: 0.05 }
     repair:
       minutes: 35
@@ -40,7 +40,7 @@ faults:
     severity: soon
     rate: 7
     symptoms: { jerk_acceleration: 0.85, rough_idle: 0.75, low_power: 0.6, check_engine_light: 0.85, poor_mileage: 0.35 }
-    dtcs: { P0300: 0.2, P0301: 0.33, P0302: 0.33, P0303: 0.33, P0351: 0.35, P0352: 0.35 }
+    dtcs: { P0300: 0.2, P0301: 0.33, P0302: 0.33, P0303: 0.33, P0304: 0.2, P0351: 0.35, P0352: 0.35, P0353: 0.35, P0354: 0.2 }
     checks: { coil_swap_moves: 0.95, plug_worn_look: 0.15 }
     repair:
       minutes: 20
@@ -63,7 +63,7 @@ faults:
     severity: soon
     rate: 4
     symptoms: { jerk_acceleration: 0.6, rough_idle: 0.65, low_power: 0.5, poor_mileage: 0.45, check_engine_light: 0.5, crank_no_start: 0.2 }
-    dtcs: { P0171: 0.4, P0300: 0.25, P0301: 0.15, P0302: 0.15, P0303: 0.15 }
+    dtcs: { P0171: 0.4, P0300: 0.25, P0301: 0.15, P0302: 0.15, P0303: 0.15, P0304: 0.1 }
     checks: { injector_balance_low: 0.9, coil_swap_moves: 0.04, plug_worn_look: 0.15 }
     repair:
       minutes: 75
@@ -189,6 +189,30 @@ faults:
         - Fit the new valve in the same flow direction.
         - Clear the codes. Check that there is no suction at warm idle.
 
+  - id: fuel_leak
+    name: { en: "Petrol leak", hi: "पेट्रोल लीक", ta: "பெட்ரோல் கசிவு" }
+    owner: Petrol may be leaking. It can catch fire. Do not start the car and keep flames away.
+    system: Fuel
+    component: Fuel lines
+    applies: petrol
+    severity: stop
+    rate: 1.5
+    symptoms: { fuel_smell: 0.92, poor_mileage: 0.3, crank_no_start: 0.2 }
+    dtcs: { P0087: 0.1 }
+    checks: { fuel_leak_look: 0.95, fuel_pressure_low: 0.3 }
+    repair:
+      minutes: 60
+      parts: [fuel_hose]
+      tools: [Fire extinguisher, Hose pliers, Fuel tray]
+      steps:
+        - Do not start the engine. Push the car into fresh air and keep flames and sparks away.
+        - Keep a fire extinguisher close. Disconnect the 12 V battery.
+        - Release the fuel pressure before you open any joint.
+        - Replace the damaged hose, pipe or seal. Do not repair a fuel hose with tape or glue.
+        - Clean up all petrol and let the vapour clear.
+        - Build up pressure with the ignition on and the engine off. Look for a leak for five minutes.
+        - Start the engine only when every joint is dry.
+
   - id: engine_oil_low
     name: { en: "Low engine oil", hi: "इंजन ऑयल कम", ta: "இன்ஜின் ஆயில் குறைவு" }
     owner: The engine does not have enough oil. Driving on can destroy it within minutes.
@@ -307,7 +331,7 @@ faults:
 
   # --- cooling -------------------------------------------------------------
   - id: thermostat_stuck
-    name: { en: "Stuck thermostat", hi: "अटका हुआ थर्मोस्टेट", ta: "சிக்கிய தெர்மோஸ்டாட்" }
+    name: { en: "Thermostat stuck closed", hi: "थर्मोस्टेट बंद अटका", ta: "தெர்மோஸ்டாட் மூடியே சிக்கியுள்ளது" }
     owner: A valve that controls engine cooling is stuck, so the engine gets too hot.
     system: Cooling
     component: Thermostat
@@ -315,7 +339,7 @@ faults:
     severity: stop
     rate: 4
     symptoms: { overheating: 0.85, check_engine_light: 0.4, poor_mileage: 0.25 }
-    dtcs: { P0128: 0.35, P0217: 0.5 }
+    dtcs: { P0217: 0.5 }
     checks: { lower_hose_cold: 0.93, fan_runs: 0.06, pump_weep: 0.05, milky_oil: 0.03 }
     repair:
       minutes: 60
@@ -328,6 +352,30 @@ faults:
         - Fit the new thermostat in the same direction, with a new seal.
         - Refill with the correct coolant and bleed the air.
         - Run until the fan starts. Check that both hoses are hot and nothing leaks.
+
+  - id: thermostat_open
+    name: { en: "Thermostat stuck open", hi: "थर्मोस्टेट खुला अटका", ta: "தெர்மோஸ்டாட் திறந்தே சிக்கியுள்ளது" }
+    owner: A valve that controls engine cooling stays open, so the engine takes too long to warm up and uses more petrol.
+    system: Cooling
+    component: Thermostat
+    applies: petrol
+    severity: plan
+    rate: 2
+    symptoms: { poor_mileage: 0.6, check_engine_light: 0.75, rough_idle: 0.15 }
+    dtcs: { P0128: 0.85 }
+    checks: { hose_warms_early: 0.93, lower_hose_cold: 0.02 }
+    repair:
+      minutes: 60
+      parts: [thermostat]
+      tools: [Coolant tray, Infrared thermometer, Scan tool]
+      steps:
+        - Wait until the engine is cold. Hot coolant causes serious burns.
+        - Check the coolant level first. Low coolant can set the same code.
+        - Drain coolant to below the thermostat level.
+        - Remove the housing and the old thermostat. Clean the seal face.
+        - Fit the new thermostat in the same direction, with a new seal.
+        - Refill with the correct coolant and bleed the air.
+        - Clear the codes. Check that the lower hose stays cold until the engine is warm.
 
   - id: radiator_fan_failed
     name: { en: "Radiator fan not working", hi: "रेडिएटर फैन बंद", ta: "ரேடியேட்டர் ஃபேன் வேலை செய்யவில்லை" }
@@ -465,12 +513,36 @@ faults:
         - Start the engine five times to confirm the repair.
 
   # --- air conditioning ----------------------------------------------------
+  - id: wiring_burnt
+    name: { en: "Overheated wiring", hi: "ज़्यादा गरम हुई वायरिंग", ta: "அதிகம் சூடான வயரிங்" }
+    owner: A wire or a connector is getting too hot. It can start a fire. Stop, switch off and get out of the car.
+    system: Electrical
+    component: Wiring and fuses
+    applies: all
+    severity: stop
+    rate: 1.5
+    symptoms: { burning_smell: 0.92, dim_lights: 0.25, no_crank: 0.15 }
+    dtcs: {}
+    checks: { wiring_burnt_look: 0.94, battery_load_fail: 0.1 }
+    repair:
+      minutes: 120
+      parts: [wiring_kit]
+      tools: [Fire extinguisher, Multimeter, Crimping tool]
+      steps:
+        - Keep the 12 V battery disconnected and a fire extinguisher close.
+        - Do not touch orange cables. If one is damaged, stop and call a high voltage technician.
+        - Find the damaged part and follow the wire in both directions to the end of the damage.
+        - Find the cause before you repair it, such as a loose joint, a rubbing wire or a part that was added later.
+        - Replace the damaged wire with the same thickness. Crimp and seal the joints.
+        - Fit a fuse of the printed value. Never fit a larger fuse.
+        - Reconnect the battery, switch on each circuit and check that no wire gets hot.
+
   - id: ac_gas_low
     name: { en: "AC gas leak", hi: "एसी गैस लीक", ta: "ஏசி கேஸ் கசிவு" }
     owner: The cooling gas in the AC has leaked out.
     system: Air conditioning
     component: Refrigerant circuit
-    applies: all
+    applies: petrol
     severity: plan
     rate: 7
     symptoms: { ac_not_cooling: 0.95 }
@@ -588,7 +660,7 @@ faults:
     applies: petrol
     severity: soon
     rate: 5
-    symptoms: { clutch_slip: 0.93, low_power: 0.45, hard_gear: 0.25, poor_mileage: 0.3 }
+    symptoms: { clutch_slip: 0.93, low_power: 0.45, hard_gear: 0.25, poor_mileage: 0.3, burning_smell: 0.3 }
     dtcs: {}
     checks: { clutch_slip_test: 0.94, clutch_travel_bad: 0.15 }
     repair:
@@ -762,6 +834,31 @@ faults:
         - Replace the damaged lock or pin. Do not bridge the interlock.
         - Refit the service disconnect. Clear the codes and confirm READY.
 
+  - id: ev_ac_gas_low
+    name: { en: "AC gas leak on an electric car", hi: "इलेक्ट्रिक गाड़ी में एसी गैस लीक", ta: "எலக்ட்ரிக் வண்டியில் ஏசி கேஸ் கசிவு" }
+    owner: The cooling gas in the AC has leaked out. The AC of an electric car runs on high voltage, so only a trained person may repair it.
+    system: High voltage
+    component: Electric AC compressor
+    applies: ev
+    severity: plan
+    hv: true
+    rate: 5
+    symptoms: { ac_not_cooling: 0.95 }
+    dtcs: {}
+    checks: { ac_pressure_low: 0.94, cabin_filter_dirty: 0.2 }
+    repair:
+      minutes: 120
+      parts: [ev_refrigerant]
+      tools: [AC service machine for electric cars, Leak detector, Insulated tool set]
+      steps:
+        - Find the leak with a detector. Do not use a dye that is not approved for electric compressors.
+        - Recover the remaining gas with the machine. Do not release it into the air.
+        - Replace the leaking seal, pipe or condenser.
+        - Use only the insulating oil named for this compressor. Other oil can make the car body live.
+        - Hold vacuum for 30 minutes and confirm that there is no loss.
+        - Fill the exact gas weight from the label under the bonnet.
+        - Refit the service disconnect. Read the insulation resistance before you switch the AC on.
+
   - id: ev_isolation_fault
     name: { en: "High voltage insulation fault", hi: "हाई वोल्टेज इंसुलेशन फॉल्ट", ta: "ஹை வோல்டேஜ் இன்சுலேஷன் கோளாறு" }
     owner: High voltage is leaking to the car body. Do not touch or drive the car.
@@ -771,7 +868,7 @@ faults:
     severity: stop
     hv: true
     rate: 2
-    symptoms: { ev_not_ready: 0.75, ev_no_charge: 0.6, ev_limited_power: 0.35 }
+    symptoms: { ev_not_ready: 0.75, ev_no_charge: 0.6, ev_limited_power: 0.35, ev_shock: 0.3 }
     dtcs: { P0AA6: 0.9 }
     checks: { ev_isolation_low: 0.95, ev_connector_loose: 0.15, ev_coolant_low: 0.2 }
     repair:
@@ -803,12 +900,12 @@ faults:
       parts: [battery_module]
       tools: [Battery lift table, Insulated tool set, Module balancer]
       steps:
-        - Try a slow full charge and a rest first. Small differences can balance out.
-        - Read the cell values again. Find the weak module.
+        - The modules stay live after the service disconnect is out. Keep the gloves on and cover every open terminal.
         - Lower the battery pack on a lift table with two trained people.
+        - Find the weak module from the cell values that you wrote down.
         - Bring the new module to the same voltage as the others before fitting.
         - Seal the pack and do a leak test.
-        - Update the battery controller and check the cell values after a full charge.
+        - Refit the service disconnect. Update the battery controller and check the cell values after a full charge.
 
   - id: ev_onboard_charger_failed
     name: { en: "Failed onboard charger", hi: "खराब ऑनबोर्ड चार्जर", ta: "பழுதான ஆன்போர்ட் சார்ஜர்" }
@@ -827,12 +924,11 @@ faults:
       parts: [onboard_charger]
       tools: [Insulated tool set, Category III multimeter, Coolant tray]
       steps:
-        - Test the charging cable and socket with another car first.
         - Drain the charger cooling circuit.
         - Disconnect the high voltage and low voltage connectors.
         - Replace the charger and fit new coolant seals.
         - Refill and bleed the cooling circuit.
-        - Program the unit if needed and run a 30 minute AC charge.
+        - Refit the service disconnect. Program the unit if needed and run a 30 minute AC charge.
 
   - id: ev_battery_cooling_fault
     name: { en: "Battery cooling fault", hi: "बैटरी कूलिंग में खराबी", ta: "பேட்டரி கூலிங் கோளாறு" }
@@ -844,7 +940,7 @@ faults:
     hv: true
     rate: 3
     symptoms: { ev_limited_power: 0.9, ev_range_drop: 0.3, ev_no_charge: 0.2 }
-    dtcs: { P0A93: 0.6 }
+    dtcs: { P0A7E: 0.6 }
     checks: { ev_coolant_low: 0.92, ev_cell_spread: 0.12 }
     repair:
       minutes: 100
@@ -853,7 +949,6 @@ faults:
       steps:
         - Let the battery system cool down.
         - Pressure test the circuit and repair any leak.
-        - Check pump power and signal before you replace it.
         - Replace the pump and fill with the coolant type named for this battery.
-        - Bleed the circuit with the scan tool routine.
+        - Refit the service disconnect. Bleed the circuit with the scan tool routine.
         - Run a fast charge for ten minutes and watch the battery temperature.

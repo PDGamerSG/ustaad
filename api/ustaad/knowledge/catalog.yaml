@@ -115,9 +115,21 @@ symptoms:
   - id: fuel_smell
     name: { en: "Petrol smell", hi: "पेट्रोल की गंध", ta: "பெட்ரோல் வாசனை" }
     words:
-      en: [petrol smell, fuel smell, smell of petrol, smells of fuel]
-      hi: [पेट्रोल की गंध, पेट्रोल की बदबू, पेट्रोल की स्मेल]
-      ta: [பெட்ரோல் வாசனை, பெட்ரோல் நாற்றம்]
+      en: [petrol smell, fuel smell, gas smell, smell of petrol, smells of petrol, smell petrol, smell of fuel, smells of fuel, smell fuel, petrol leak, fuel leak, leaking petrol, leaking fuel]
+      hi: [पेट्रोल की गंध, पेट्रोल की बदबू, पेट्रोल की स्मेल, पेट्रोल लीक, पेट्रोल टपक]
+      ta: [பெட்ரோல் வாசனை, பெட்ரோல் நாற்றம், பெட்ரோல் கசி, பெட்ரோல் லீக்]
+  - id: burning_smell
+    name: { en: "Smoke, fire or a burning smell", hi: "धुआँ, आग या जलने की बू", ta: "புகை, தீ அல்லது எரியும் வாசனை" }
+    words:
+      en: [burning smell, smell of burning, smells of burning, smells burnt, burnt smell, smell burning, wires burning, wire burning, on fire, caught fire, catch fire, catches fire, smoke from bonnet, smoke from the bonnet, smoke from the engine, smoke from engine, smoke from the dashboard, smoke from dashboard, smoke inside, jalne ki, aag lag]
+      hi: [जलने की, आग लग, बोनट से धुआँ, इंजन से धुआँ, डैशबोर्ड से धुआँ, वायर जल, तार जल]
+      ta: [எரியும் வாசனை, எரிகிற வாசனை, கருகும் வாசனை, கருகிய வாசனை, தீப்பிடி, தீ பிடி, பானெட்டில் புகை, பானெட்டிலிருந்து புகை, இன்ஜினிலிருந்து புகை]
+  - id: ev_shock
+    name: { en: "Electric shock from the car", hi: "गाड़ी से करंट लगता है", ta: "வண்டியில் ஷாக் அடிக்கிறது" }
+    words:
+      en: [electric shock, got a shock, gives a shock, current lag]
+      hi: [करंट लग, करंट मार, बिजली का झटका]
+      ta: [ஷாக் அடி, கரண்ட் அடி, மின் அதிர்ச்சி]
   - id: ac_not_cooling
     name: { en: "AC does not cool", hi: "एसी ठंडा नहीं करता", ta: "ஏசி குளிரவில்லை" }
     words:
@@ -151,7 +163,7 @@ symptoms:
   - id: soft_brake_pedal
     name: { en: "Brake pedal feels soft or sinks", hi: "ब्रेक पैडल नरम है या नीचे जाता है", ta: "பிரேக் பெடல் மென்மையாக இறங்குகிறது" }
     words:
-      en: [soft brake, spongy, soft pedal, pedal sinks, pedal goes down, brake not working, brake fail, weak brake, brakes weak]
+      en: [soft brake, spongy, soft pedal, pedal sinks, pedal goes down, brake not working, brakes not working, brake is not working, brakes are not working, brake fail, brakes fail, no brakes, brake not holding, brakes not holding, pedal goes to the floor, pedal to the floor, weak brake, brakes weak]
       hi: [ब्रेक नरम, पैडल नीचे, ब्रेक नहीं लग, ब्रेक फेल, ब्रेक कम]
       ta: [பிரேக் பிடிக்கவில்லை, பெடல் இறங்கு, பிரேக் ஃபெயில்]
   - id: clutch_slip
@@ -227,12 +239,14 @@ symptoms:
       hi: [लिमिटेड पावर, लिंप मोड]
       ta: [லிமிடெட் பவர், லிம்ப் மோட்]
   - id: oil_light
+    check_first: oil_below_min
     name: { en: "Oil warning light is on", hi: "ऑयल वार्निंग लाइट जल रही है", ta: "ஆயில் வார்னிங் லைட் எரிகிறது" }
     words:
       en: [oil light, oil warning, oil pressure, red oil lamp]
       hi: [ऑयल लाइट, ऑयल वार्निंग, तेल की लाइट, ऑयल प्रेशर]
       ta: [ஆயில் லைட், ஆயில் வார்னிங், ஆயில் பிரஷர்]
   - id: drove_through_water
+    check_first: air_filter_wet
     name: { en: "Car went through deep water", hi: "गाड़ी गहरे पानी से निकली", ta: "வண்டி ஆழமான தண்ணீரில் சென்றது" }
     words:
       en: [deep water, flood, flooded, waterlogged, water entered, went through water, drove through water, stuck in water, pani mein]
@@ -247,7 +261,6 @@ symptoms:
 
 dtcs:
   - { code: P0087, name: Fuel rail pressure too low }
-  - { code: P0117, name: Coolant temperature sensor circuit low }
   - { code: P0128, name: Coolant below thermostat regulating temperature }
   - { code: P0133, name: Oxygen sensor slow response }
   - { code: P0135, name: Oxygen sensor heater circuit }
@@ -260,8 +273,11 @@ dtcs:
   - { code: P0301, name: Cylinder 1 misfire }
   - { code: P0302, name: Cylinder 2 misfire }
   - { code: P0303, name: Cylinder 3 misfire }
+  - { code: P0304, name: Cylinder 4 misfire }
   - { code: P0351, name: Ignition coil A circuit }
   - { code: P0352, name: Ignition coil B circuit }
+  - { code: P0353, name: Ignition coil C circuit }
+  - { code: P0354, name: Ignition coil D circuit }
   - { code: P0441, name: Evaporative system incorrect purge flow }
   - { code: P0480, name: Cooling fan 1 control circuit }
   - { code: P0507, name: Idle speed higher than expected }
@@ -270,12 +286,13 @@ dtcs:
   - { code: P0615, name: Starter relay circuit }
   - { code: P0A0A, name: High voltage interlock circuit }
   - { code: P0A7F, name: Hybrid or EV battery pack deterioration }
-  - { code: P0A93, name: Inverter cooling system performance }
+  - { code: P0A7E, name: Traction battery too hot }
   - { code: P0AA6, name: High voltage isolation fault }
 
 # yes means the answer to the question is yes.
 checks:
   - id: coil_swap_moves
+    runs_engine: true
     minutes: 10
     ask: { en: "Swap the ignition coil to another cylinder. Does the misfire move with it?", hi: "इग्निशन कॉइल दूसरे सिलेंडर में लगाइए। क्या मिसफायर उसके साथ चला गया?", ta: "இக்னிஷன் காயிலை வேறு சிலிண்டருக்கு மாற்றுங்கள். மிஸ்ஃபயர் அதனுடன் மாறுகிறதா?" }
     how: Switch off the ignition, swap two coils, clear codes, then run the engine and read the misfire code again.
@@ -284,10 +301,12 @@ checks:
     ask: { en: "Remove one spark plug. Is the gap wide or the tip burnt?", hi: "एक स्पार्क प्लग निकालिए। क्या गैप ज़्यादा है या टिप जली हुई है?", ta: "ஒரு ஸ்பார்க் ப்ளக்கை எடுங்கள். கேப் அதிகமாக அல்லது முனை எரிந்துள்ளதா?" }
     how: Let the engine cool. Compare the gap with the service specification and look for rounded or white electrodes.
   - id: injector_balance_low
+    runs_engine: true
     minutes: 20
     ask: { en: "Run an injector balance test. Is one cylinder clearly lower than the others?", hi: "इंजेक्टर बैलेंस टेस्ट कीजिए। क्या एक सिलेंडर बाकी से साफ़ कम है?", ta: "இன்ஜெக்டர் பேலன்ஸ் டெஸ்ட் செய்யுங்கள். ஒரு சிலிண்டர் மற்றவற்றை விட குறைவாக உள்ளதா?" }
     how: Use the scan tool actuator test. A clogged injector shows a smaller rpm or pressure drop.
   - id: fuel_pressure_low
+    runs_engine: true
     minutes: 15
     ask: { en: "Measure the fuel pressure. Is it below specification?", hi: "फ्यूल प्रेशर नापिए। क्या वह तय मान से कम है?", ta: "ஃப்யூயல் பிரஷர் அளவிடுங்கள். அது நிர்ணயித்த அளவை விட குறைவா?" }
     how: Fit a gauge or read rail pressure on the scan tool with the ignition on and at idle.
@@ -296,14 +315,17 @@ checks:
     ask: { en: "Open the air intake pipe. Is there black carbon around the throttle plate?", hi: "एयर इनटेक पाइप खोलिए। क्या थ्रॉटल प्लेट पर काला कार्बन है?", ta: "ஏர் இன்டேக் பைப்பை திறங்கள். த்ராட்டில் பிளேட்டில் கருப்பு கார்பன் உள்ளதா?" }
     how: Look with a torch. Do not force the plate open by hand with the ignition on.
   - id: spray_rpm_change
+    runs_engine: true
     minutes: 10
     ask: { en: "Spray throttle cleaner near the intake hoses at idle. Does the engine speed change?", hi: "आइडल पर इनटेक होज़ के पास क्लीनर स्प्रे कीजिए। क्या आरपीएम बदलता है?", ta: "ஐடிலில் இன்டேக் ஹோஸ் அருகே கிளீனர் ஸ்ப்ரே செய்யுங்கள். ஆர்பிஎம் மாறுகிறதா?" }
     how: Use small bursts and keep the spray away from hot exhaust parts. A change in speed shows an air leak.
   - id: o2_flat
+    runs_engine: true
     minutes: 8
     ask: { en: "Read the front oxygen sensor live. Is the signal flat or very slow?", hi: "फ्रंट ऑक्सीजन सेंसर का लाइव डेटा देखिए। क्या सिग्नल सपाट या बहुत धीमा है?", ta: "முன் ஆக்சிஜன் சென்சார் லைவ் டேட்டா பாருங்கள். சிக்னல் மாறாமல் அல்லது மிக மெதுவாக உள்ளதா?" }
     how: Warm the engine fully and watch the signal at 2000 rpm for 30 seconds.
   - id: purge_flow_idle
+    runs_engine: true
     minutes: 6
     ask: { en: "Pull the purge valve hose at idle. Is there suction when the valve should be closed?", hi: "आइडल पर पर्ज वाल्व होज़ निकालिए। क्या बंद वाल्व में भी सक्शन है?", ta: "ஐடிலில் பர்ஜ் வால்வ் ஹோஸை எடுங்கள். வால்வ் மூடியிருக்கும்போதும் சக்ஷன் உள்ளதா?" }
     how: Put a finger over the canister side port. Suction at warm idle with no purge command shows a stuck valve.
@@ -320,10 +342,12 @@ checks:
     ask: { en: "Remove the turbo inlet hose. Is there shaft play or wet oil inside?", hi: "टर्बो की इनलेट होज़ निकालिए। क्या शाफ्ट में प्ले है या अंदर तेल है?", ta: "டர்போ இன்லெட் ஹோஸை எடுங்கள். ஷாஃப்டில் ஆட்டம் அல்லது உள்ளே எண்ணெய் உள்ளதா?" }
     how: Engine cold. Move the shaft gently. Blade contact with the housing means the turbo must be replaced.
   - id: lower_hose_cold
+    runs_engine: true
     minutes: 10
     ask: { en: "With a hot engine, is the lower radiator hose still cold?", hi: "इंजन गरम होने पर भी क्या रेडिएटर की निचली होज़ ठंडी है?", ta: "இன்ஜின் சூடான பிறகும் ரேடியேட்டரின் கீழ் ஹோஸ் குளிர்ச்சியாக உள்ளதா?" }
     how: Use an infrared thermometer if you have one. Never open the cap on a hot engine.
   - id: fan_runs
+    runs_engine: true
     minutes: 5
     ask: { en: "Switch the AC on at idle. Does the radiator fan stay off?", hi: "आइडल पर एसी चालू कीजिए। क्या रेडिएटर फैन बंद रहता है?", ta: "ஐடிலில் ஏசி போடுங்கள். ரேடியேட்டர் ஃபேன் ஓடாமல் உள்ளதா?" }
     how: Keep hands and clothes away from the fan. It can start at any time.
@@ -336,18 +360,22 @@ checks:
     ask: { en: "Check the oil cap and dipstick. Is the oil milky, or are there bubbles in the coolant tank?", hi: "ऑयल कैप और डिपस्टिक देखिए। क्या तेल दूधिया है या कूलेंट टैंक में बुलबुले हैं?", ta: "ஆயில் கேப் மற்றும் டிப்ஸ்டிக் பாருங்கள். ஆயில் பால் போல உள்ளதா அல்லது கூலன்ட் டேங்கில் குமிழ்கள் உள்ளதா?" }
     how: Check the coolant tank only when the engine is cold.
   - id: battery_load_fail
+    runs_engine: true
     minutes: 6
     ask: { en: "Test the 12 V battery under load. Does it fail or drop below 9.6 V?", hi: "12 V बैटरी का लोड टेस्ट कीजिए। क्या वह फेल है या 9.6 V से नीचे जाती है?", ta: "12 V பேட்டரியை லோட் டெஸ்ட் செய்யுங்கள். அது ஃபெயிலா அல்லது 9.6 V கீழே இறங்குகிறதா?" }
     how: Clean the terminals first. Use a load tester or watch the voltage while cranking.
   - id: charging_low
+    runs_engine: true
     minutes: 5
     ask: { en: "With the engine running, is the battery voltage below 13.2 V?", hi: "इंजन चालू होने पर क्या बैटरी वोल्टेज 13.2 V से कम है?", ta: "இன்ஜின் ஓடும்போது பேட்டரி வோல்டேஜ் 13.2 V க்கு கீழே உள்ளதா?" }
     how: Measure at the battery posts with headlights and blower on. Some cars lower the voltage on purpose, so load the system.
   - id: starter_click
+    runs_engine: true
     minutes: 5
     ask: { en: "Battery is good. When you turn the key, do you hear one click and no crank?", hi: "बैटरी ठीक है। चाबी घुमाने पर क्या सिर्फ़ एक क्लिक आती है और सेल्फ नहीं घूमता?", ta: "பேட்டரி நன்றாக உள்ளது. சாவி திருப்பும்போது ஒரு கிளிக் மட்டும் கேட்டு செல்ஃப் சுற்றவில்லையா?" }
     how: Check for 12 V at the starter signal wire while a helper turns the key.
   - id: ac_pressure_low
+    runs_engine: true
     minutes: 12
     ask: { en: "Connect the AC gauges. Are both pressures low?", hi: "एसी गेज लगाइए। क्या दोनों प्रेशर कम हैं?", ta: "ஏசி கேஜ் இணையுங்கள். இரண்டு பிரஷரும் குறைவாக உள்ளதா?" }
     how: Wear eye protection and gloves. Read the pressure with the AC on maximum.
@@ -368,6 +396,7 @@ checks:
     ask: { en: "Pump the brake pedal three times. Does it become harder?", hi: "ब्रेक पैडल तीन बार दबाइए। क्या वह सख्त हो जाता है?", ta: "பிரேக் பெடலை மூன்று முறை அழுத்துங்கள். அது கடினமாகிறதா?" }
     how: Do this with the car parked. A pedal that hardens shows air or low fluid.
   - id: clutch_slip_test
+    runs_engine: true
     minutes: 5
     ask: { en: "In third gear with the handbrake on, release the clutch slowly. Does the engine keep running?", hi: "हैंडब्रेक लगाकर तीसरे गियर में क्लच धीरे छोड़िए। क्या इंजन चलता रहता है?", ta: "ஹேண்ட்பிரேக் போட்டு மூன்றாவது கியரில் கிளட்சை மெதுவாக விடுங்கள். இன்ஜின் ஓடிக்கொண்டே உள்ளதா?" }
     how: Clear the area in front of the car. Do this once only, for two seconds. A good clutch stalls the engine.
@@ -402,15 +431,15 @@ checks:
   - id: ev_cell_spread
     minutes: 8
     ask: { en: "Read the cell voltages on the scan tool. Is the gap between highest and lowest cell too large?", hi: "स्कैन टूल पर सेल वोल्टेज पढ़िए। क्या सबसे ऊँचे और सबसे नीचे सेल में ज़्यादा अंतर है?", ta: "ஸ்கேன் டூலில் செல் வோல்டேஜ் படியுங்கள். அதிக மற்றும் குறைந்த செல் இடையே அதிக வித்தியாசம் உள்ளதா?" }
-    how: Read at rest near full charge and compare with the limit for the pack.
+    how: Read at rest after a slow full charge, because small differences can balance out. Write down the weakest module.
   - id: ev_dc_ok_ac_fail
     minutes: 15
     ask: { en: "Try both AC and DC charging. Does DC charging work while AC charging fails?", hi: "एसी और डीसी दोनों चार्जिंग आज़माइए। क्या डीसी चलती है पर एसी फेल है?", ta: "AC மற்றும் DC சார்ஜிங் இரண்டையும் முயற்சியுங்கள். DC வேலை செய்து AC ஃபெயிலாகிறதா?" }
-    how: Use a charger that is known to work with another car.
+    how: Use a charger and a cable that are known to work with another car.
   - id: ev_coolant_low
     minutes: 5
     ask: { en: "Check the battery coolant tank. Is the level low, or is the pump silent?", hi: "बैटरी कूलेंट टैंक देखिए। क्या लेवल कम है या पंप चुप है?", ta: "பேட்டரி கூலன்ட் டேங்க் பாருங்கள். அளவு குறைவா அல்லது பம்ப் ஓடவில்லையா?" }
-    how: Look at the tank level from outside and command the pump from the scan tool.
+    how: Look at the tank level from outside and command the pump from the scan tool. Check the pump fuse and its 12 V supply.
   - id: oil_below_min
     minutes: 4
     ask: { en: "Pull out the dipstick. Is the oil below the minimum mark?", hi: "डिपस्टिक निकालिए। क्या तेल मिनिमम निशान से नीचे है?", ta: "டிப்ஸ்டிக்கை எடுங்கள். ஆயில் மினிமம் குறிக்கு கீழே உள்ளதா?" }
@@ -423,6 +452,19 @@ checks:
     minutes: 4
     ask: { en: "Measure all tyres cold. Is one below the value on the door label?", hi: "ठंडे टायर में हवा नापिए। क्या कोई टायर दरवाज़े के लेबल वाले मान से कम है?", ta: "குளிர்ந்த டயர்களில் காற்றை அளவிடுங்கள். ஏதேனும் ஒன்று கதவு லேபிளில் உள்ள அளவை விட குறைவா?" }
     how: Look for nails and cuts while you go around the car.
+  - id: fuel_leak_look
+    minutes: 6
+    ask: { en: "Do not start the engine. Look under the car and along the fuel line. Is petrol wet or dripping anywhere?", hi: "इंजन स्टार्ट मत कीजिए। गाड़ी के नीचे और फ्यूल लाइन के साथ देखिए। क्या कहीं पेट्रोल गीला है या टपक रहा है?", ta: "இன்ஜினை ஸ்டார்ட் செய்யாதீர்கள். வண்டியின் கீழும் ஃப்யூயல் லைன் முழுவதும் பாருங்கள். எங்காவது பெட்ரோல் ஈரமாக அல்லது சொட்டுகிறதா?" }
+    how: Keep flames, cigarettes and lamps with a cord away. Check the tank, the filter, the hose joints and the fuel rail.
+  - id: wiring_burnt_look
+    minutes: 8
+    ask: { en: "Disconnect the 12 V battery. Look at the fuse box and the wiring. Is anything melted or black?", hi: "12 V बैटरी अलग कीजिए। फ्यूज़ बॉक्स और वायरिंग देखिए। क्या कुछ पिघला या काला है?", ta: "12 V பேட்டரியை பிரியுங்கள். ஃப்யூஸ் பாக்ஸ் மற்றும் வயரிங்கை பாருங்கள். ஏதாவது உருகியோ கருகியோ உள்ளதா?" }
+    how: Follow the smell. Check added parts first, such as horns, lamps and music systems.
+  - id: hose_warms_early
+    minutes: 10
+    runs_engine: true
+    ask: { en: "Start the engine cold. Does the lower radiator hose get warm in the first minutes?", hi: "ठंडा इंजन स्टार्ट कीजिए। क्या रेडिएटर की निचली होज़ शुरू के मिनटों में ही गरम हो जाती है?", ta: "குளிர்ந்த இன்ஜினை ஸ்டார்ட் செய்யுங்கள். ரேடியேட்டரின் கீழ் ஹோஸ் முதல் சில நிமிடங்களிலேயே சூடாகிறதா?" }
+    how: Watch the coolant temperature on the scan tool too. A good thermostat keeps the lower hose cold until the engine is warm.
 
 # Shown before any high voltage procedure. All must be confirmed.
 hv_safety:
@@ -455,6 +497,9 @@ parts:
   - { id: alternator, name: Alternator, price: 14500, reman_price: 8200 }
   - { id: starter_motor, name: Starter motor, price: 9800, reman_price: 5600 }
   - { id: refrigerant, name: Refrigerant and seal kit, price: 2800 }
+  - { id: fuel_hose, name: Fuel hose and clamps, price: 900 }
+  - { id: wiring_kit, name: Wiring repair kit with fuses, price: 1500 }
+  - { id: ev_refrigerant, name: Refrigerant and insulating compressor oil, price: 4200 }
   - { id: cabin_filter, name: Cabin filter, price: 450 }
   - { id: brake_pads, name: Front brake pad set, price: 2300 }
   - { id: brake_discs, name: Front brake disc pair, price: 5600 }

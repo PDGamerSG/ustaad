@@ -36,6 +36,8 @@ class Symptom(BaseModel):
     id: str
     name: Text
     words: dict[str, list[str]]
+    check_first: str | None = None
+    """This check must say "no" before anybody runs the engine."""
 
 
 class FaultCode(BaseModel):
@@ -48,6 +50,8 @@ class Check(BaseModel):
     ask: Text
     how: str
     minutes: int
+    runs_engine: bool = False
+    """The engine is started, turned or already running during this check."""
 
 
 class SafetyItem(BaseModel):
