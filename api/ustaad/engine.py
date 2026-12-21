@@ -8,6 +8,7 @@ Method: naive Bayes over the faults that can occur in the variant, plus one
 with the highest expected information gain per minute of work.
 """
 
+from functools import cached_property
 from math import log2
 from typing import Literal
 
@@ -44,6 +45,10 @@ SETUP_MINUTES = 10
 # After this many checks a person should look at the car with the mechanic.
 MAX_CHECKS = 8
 
+# In the seed graph, signs of danger put 37% or more on "stop" faults. Harmless signs
+# stay at 17% or less. The limit sits between the two groups.
+STOP_WEIGHT = 0.25
+
 
 class Answer(BaseModel):
     check_id: str
@@ -71,17 +76,30 @@ class Candidate(BaseModel):
     reasons: list[Reason]
 
 
+class Sign(BaseModel):
+    kind: Literal["symptom", "dtc", "check"]
+    id: str
+
+
 class Diagnosis(BaseModel):
     status: Literal["need_symptom", "ask", "diagnosed", "handover"]
     candidates: list[Candidate]
     unknown_probability: float
     next_check: str | None = None
+    also_check: list[Sign] = Field(default_factory=list)
+    """Signs of danger that the found fault does not explain. The car may have two faults."""
 
 
 class Engine:
     def __init__(self, knowledge: Knowledge, evidence: Evidence) -> None:
         self.k = knowledge
         self.e = evidence
+        self._prior_of: dict[str, dict[str, float]] = {}
+
+    @cached_property
+    def by_seed(self) -> "Engine":
+        """The same graph without anything learned from closed jobs."""
+        return Engine(self.k, Evidence())
 
     # --- probabilities ---------------------------------------------------
 
@@ -92,6 +110,8 @@ class Engine:
         that can have the fault, then this car. A fault that was seen only once on this car by
         chance keeps the weight that it has on similar cars.
         """
+        if variant_id in self._prior_of:
+            return dict(self._prior_of[variant_id])
         total_rate = sum(f.rate for f in faults)
         jobs = {v: sum(counts.values()) for v, counts in self.e.variant_fault.items()}
         here = self.e.variant_fault.get(variant_id, {})
@@ -106,7 +126,8 @@ class Engine:
                 VARIANT_STRENGTH + jobs.get(variant_id, 0)
             )
         total = sum(priors.values())
-        return {f: (1 - UNKNOWN_PRIOR) * p / total for f, p in priors.items()}
+        self._prior_of[variant_id] = {f: (1 - UNKNOWN_PRIOR) * p / total for f, p in priors.items()}
+        return dict(self._prior_of[variant_id])
 
     def _link(self, fault: Fault, kind: Literal["symptom", "dtc"], key: str) -> float:
         """Probability of this symptom or code under the fault, seed blended with field data."""
@@ -173,7 +194,52 @@ class Engine:
         ]
         return max(options)[1] if options else None
 
+    def _keep_engine_off(self, obs: Observations) -> tuple[str | None, set[str]]:
+        """(check to do now, checks that must wait).
+
+        After deep water or with an oil warning, one turn of the engine can destroy it. So
+        the look at the filter or the dipstick comes first, and only a "no" frees the rest.
+        """
+        usable = {c for f in self.k.faults_for(obs.variant_id) for c in f.checks}
+        results = {a.check_id: a.result for a in obs.answers}
+        first = [self.k.symptoms[s].check_first for s in obs.symptoms]
+        first = [c for c in first if c in usable and results.get(c) != "no"]
+        if not first:
+            return None, set()
+        waiting = {c.id for c in self.k.checks.values() if c.runs_engine}
+        return next((c for c in first if c not in results), None), waiting
+
     # --- result ----------------------------------------------------------
+
+    def _also_check(self, fault: Fault, obs: Observations) -> list[Sign]:
+        said_yes = {a.check_id for a in obs.answers if a.result == "yes"}
+        left = [
+            Sign(kind=r.kind, id=r.id)
+            for r in self._reasons(fault, obs)
+            if not r.supports and (r.kind != "check" or r.id in said_yes)
+        ]
+        return [s for s in left if self.is_danger(obs.variant_id, s)]
+
+    def is_danger(self, variant_id: str, sign: Sign) -> bool:
+        """True if this sign alone means that the car must stop.
+
+        Judged by the seed only: closed jobs may teach what is common, never what is safe.
+        """
+        links = {"symptom": "symptoms", "dtc": "dtcs", "check": "checks"}[sign.kind]
+        if not any(sign.id in getattr(f, links) for f in self.k.faults_for(variant_id)):
+            return False
+        alone = Observations(variant_id=variant_id)
+        if sign.kind == "check":
+            alone.answers = [Answer(check_id=sign.id, result="yes")]
+        else:
+            setattr(alone, links, [sign.id])
+        return self.by_seed.stop_weight(alone) >= STOP_WEIGHT
+
+    def stop_weight(self, obs: Observations) -> float:
+        post = self.posterior(obs)
+        return sum(
+            p for f, p in post.items() if f != UNKNOWN and self.k.faults[f].severity == "stop"
+        )
 
     def _reasons(self, fault: Fault, obs: Observations) -> list[Reason]:
         reasons = [
@@ -221,11 +287,13 @@ class Engine:
         ]
 
         def result(status: str, check: str | None = None) -> Diagnosis:
+            found = status == "diagnosed"
             return Diagnosis(
                 status=status,
                 candidates=candidates,
                 unknown_probability=round(post[UNKNOWN], 4),
                 next_check=check,
+                also_check=self._also_check(self.k.faults[top], obs) if found else [],
             )
 
         asked = {a.check_id for a in obs.answers}
@@ -234,6 +302,11 @@ class Engine:
 
         if len(asked) >= MAX_CHECKS and not (top_p >= CONFIDENT and confirmed):
             return result("handover")
+
+        check_now, waiting = self._keep_engine_off(obs)
+        if check_now:
+            return result("ask", check_now)
+        asked |= waiting
 
         # Words and codes alone never close a diagnosis. One physical check must agree.
         if top_p >= CONFIDENT:

@@ -14,6 +14,7 @@ import type {
   Reason,
   Repair,
   Severity,
+  Sign,
   Understanding,
 } from "@/lib/api";
 
@@ -40,7 +41,7 @@ export type OfflineFault = {
 };
 
 /** Must match FORMAT in api/ustaad/offline.py. */
-export const FORMAT = 2;
+export const FORMAT = 3;
 
 export type Bundle = {
   format: number;
@@ -52,7 +53,11 @@ export type Bundle = {
   words: Record<string, { names: string[]; words: string[] }>;
   symptoms: Record<string, string>;
   dtcs: Record<string, string>;
-  checks: Record<string, Check>;
+  checks: Record<string, Check & { runs_engine: boolean }>;
+  /** Symptom to the check that must say "no" before anybody runs the engine. */
+  check_first: Record<string, string>;
+  /** By variant: symptoms, codes and checks that alone mean "do not drive". */
+  danger: Record<string, string[]>;
   safety: Repair["safety"];
   faults: OfflineFault[];
   notices: (Notice & { variant_id: string })[];
@@ -199,11 +204,26 @@ export class OfflineEngine {
     return highest(useful);
   }
 
+  /** The check to do now, and the checks that must wait. See _keep_engine_off in engine.py. */
+  private keepEngineOff(o: Observations): { now: string | null; waiting: string[] } {
+    const usable = new Set(this.faultsFor(o.variant_id).flatMap((f) => Object.keys(f.checks)));
+    const results = new Map(o.answers.map((a) => [a.check_id, a.result]));
+    const first = o.symptoms
+      .map((s) => this.b.check_first[s])
+      .filter((c) => c && usable.has(c) && results.get(c) !== "no");
+    if (!first.length) return { now: null, waiting: [] };
+    return {
+      now: first.find((c) => !results.has(c)) ?? null,
+      waiting: Object.keys(this.b.checks).filter((c) => this.b.checks[c].runs_engine),
+    };
+  }
+
   /** Every check that is left, the most useful per minute first. For practice. */
   rankChecks(o: Observations): { id: string; value: number }[] {
-    const asked = new Set(o.answers.map((a) => a.check_id));
+    const { now, waiting } = this.keepEngineOff(o);
+    const asked = new Set([...o.answers.map((a) => a.check_id), ...waiting]);
     return this.scoredChecks(this.posterior(o), asked)
-      .sort(([p, c], [q, d]) => q - p || (c < d ? 1 : -1))
+      .sort(([p, c], [q, d]) => Number(d === now) - Number(c === now) || q - p || (c < d ? 1 : -1))
       .map(([value, id]) => ({ id, value }));
   }
 
@@ -244,11 +264,19 @@ export class OfflineEngine {
     ];
   }
 
+  private alsoCheck(f: OfflineFault, o: Observations): Sign[] {
+    const yes = new Set(o.answers.filter((a) => a.result === "yes").map((a) => a.check_id));
+    return this.reasons(f, o)
+      .filter((r) => !r.supports && (r.kind !== "check" || yes.has(r.id)))
+      .filter((r) => this.b.danger[o.variant_id]?.includes(r.id))
+      .map(({ kind, id, label }) => ({ kind, id, label }));
+  }
+
   diagnose(o: Observations): Diagnosis {
     const { CONFIRMING_CHECK, MAX_CHECKS, CONFIDENT, LIKELY } = this.b.limits;
     const measured = o.answers.some((a) => a.result === "yes");
     if (!o.symptoms.length && !o.dtcs.length && !measured) {
-      return { status: "need_symptom", candidates: [], unknown_probability: 0, next_check: null, notices: [] };
+      return { status: "need_symptom", candidates: [], unknown_probability: 0, next_check: null, notices: [], also_check: [] };
     }
     const post = this.posterior(o);
     const ranked = [...post]
@@ -283,6 +311,7 @@ export class OfflineEngine {
       unknown_probability: round4(post.get(UNKNOWN)!),
       next_check: check ? this.b.checks[check] : null,
       notices,
+      also_check: status === "diagnosed" ? this.alsoCheck(this.faults.get(ranked[0][0])!, o) : [],
     });
 
     const asked = new Set(o.answers.map((a) => a.check_id));
@@ -293,6 +322,9 @@ export class OfflineEngine {
     );
     const sure = topP >= CONFIDENT;
     if (asked.size >= MAX_CHECKS && !(sure && confirmed)) return result("handover");
+    const { now, waiting } = this.keepEngineOff(o);
+    if (now) return result("ask", now);
+    for (const c of waiting) asked.add(c);
     if (sure) {
       if (confirmed) return result("diagnosed");
       const check = this.confirmingCheck(top, asked);

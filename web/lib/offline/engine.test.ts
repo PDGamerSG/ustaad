@@ -11,6 +11,7 @@ describe("the engine in the browser gives the answers of the Python engine", () 
     expect(d.status).toBe(job.status);
     expect(d.next_check?.id ?? null).toBe(job.next_check);
     expect(d.notices.map((n) => n.id)).toEqual(job.notices);
+    expect(d.also_check.map((s) => s.id)).toEqual(job.also_check);
     expect(d.candidates.map((c) => c.fault_id)).toEqual(job.candidates.map(([id]) => id));
     d.candidates.forEach((c, i) => {
       expect(c.probability).toBeCloseTo(job.candidates[i][1] as number, 3);
@@ -21,6 +22,10 @@ describe("the engine in the browser gives the answers of the Python engine", () 
 
   it("covers jobs with and without a notice", () => {
     expect(new Set(fixture.jobs.map((j) => j.notices.length))).toEqual(new Set([0, 1]));
+  });
+
+  it("covers jobs with a danger that the found fault does not explain", () => {
+    expect(fixture.jobs.filter((j) => j.also_check.length > 0).length).toBeGreaterThan(3);
   });
 
   it("covers every outcome", () => {

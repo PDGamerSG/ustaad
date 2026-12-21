@@ -1,6 +1,6 @@
 import pytest
 
-from ustaad.engine import MAX_CHECKS, Answer, Engine, Observations
+from ustaad.engine import MAX_CHECKS, Answer, Engine, Observations, Sign
 from ustaad.evaluate import evaluate
 from ustaad.knowledge import load_seed
 from ustaad.models import Evidence
@@ -137,3 +137,54 @@ def test_priors_add_up():
     e = Engine(K, counts(kwid_10={"battery_weak": 5}))
     for v in K.variants:
         assert sum(e._priors(v, K.faults_for(v)).values()) == pytest.approx(0.97)
+
+
+def test_a_found_fault_does_not_hide_a_danger(engine):
+    """Two faults: the hose is confirmed, but it does not explain the brake pedal."""
+    signs = {"symptoms": ["low_power", "whistle", "soft_brake_pedal"], "dtcs": ["P0299"]}
+    d = engine.diagnose(obs(**signs, answers=[("boost_hose_oil", "yes")]))
+    assert (d.status, d.candidates[0].fault_id) == ("diagnosed", "boost_hose_leak")
+    assert [s.id for s in d.also_check] == ["soft_brake_pedal"]
+
+
+def test_no_diagnosis_drops_a_danger_silently(engine):
+    """Every pair of a harmless fault and a sign of danger, with honest answers."""
+    checked = 0
+    for variant in ("kwid-10", "kiger-ev"):
+        dangers = [
+            s.id
+            for s in K.symptoms_for(variant)
+            if engine.is_danger(variant, Sign(kind="symptom", id=s.id))
+        ]
+        for f in K.faults_for(variant):
+            for danger in dangers:
+                if f.severity == "stop" or danger in f.symptoms:
+                    continue
+                o = obs(variant, [max(f.symptoms, key=f.symptoms.get), danger], f.dtcs)
+                while (d := engine.diagnose(o)).status == "ask":
+                    yes = f.checks.get(d.next_check, 0) >= 0.5
+                    o.answers.append(Answer(check_id=d.next_check, result="yes" if yes else "no"))
+                if (
+                    d.status == "diagnosed"
+                    and danger not in K.faults[d.candidates[0].fault_id].symptoms
+                ):
+                    checked += 1
+                    assert danger in [s.id for s in d.also_check], (f.id, danger)
+    assert checked > 20
+
+
+@pytest.mark.parametrize(
+    ("sign", "look"),
+    [("drove_through_water", "air_filter_wet"), ("oil_light", "oil_below_min")],
+)
+def test_the_engine_stays_off_until_it_is_safe(engine, sign, look):
+    others = [s.id for s in K.symptoms_for("kiger-10t") if s.id != sign]
+    for other in others:
+        assert engine.diagnose(obs(symptoms=[sign, other])).next_check == look
+        for result in ("yes", "skip"):
+            o = obs(symptoms=[sign, other], answers=[(look, result)])
+            while (check := engine.diagnose(o).next_check) is not None:
+                assert not K.checks[check].runs_engine, (sign, other, check)
+                o.answers.append(Answer(check_id=check, result="no"))
+    free = obs(symptoms=[sign, "jerk_acceleration"], answers=[(look, "no")])
+    assert engine.diagnose(free).next_check is not None
