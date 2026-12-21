@@ -113,6 +113,8 @@ class Score(BaseModel):
     first: float
     """Of the answered ones: the right system is the first choice."""
     top_two: float
+    average: float
+    """`first`, as the average over the systems, so that the many engine cases do not decide."""
     quiet_outside: float
     """Share of complaints outside the graph where Ustaad named nothing."""
 
@@ -149,6 +151,12 @@ def area_of(components: str) -> tuple[bool, str | None]:
     return False, None
 
 
+def clean(text: str) -> str:
+    """Take out what a form or an official wrote: it can name the right system."""
+    text = re.sub(r"(campaign number:?\s*\S+)\s*\([^)]*\)", r"\1", text, flags=re.IGNORECASE)
+    return re.sub(r"\bfailure mileage\b", "distance", text, flags=re.IGNORECASE)
+
+
 def load(cars: list[tuple[str, str]], folder: Path = DATA) -> list[Complaint]:
     found: dict[int, Complaint] = {}
     for make, model in cars:
@@ -158,7 +166,7 @@ def load(cars: list[tuple[str, str]], folder: Path = DATA) -> list[Complaint]:
                 usable, area = area_of(row["components"])
                 if usable and row["summary"]:
                     found[row["odiNumber"]] = Complaint(
-                        id=row["odiNumber"], model=model, text=row["summary"], area=area
+                        id=row["odiNumber"], model=model, text=clean(row["summary"]), area=area
                     )
     return [found[i] for i in sorted(found)]
 
@@ -188,11 +196,15 @@ def score(ranked: list[tuple[str | None, list[str]]]) -> Score:
     outside = [named for right, named in ranked if not right]
     answered = [(right, named) for right, named in inside if named]
     n = len(answered) or 1
+    by_area: dict[str, list[bool]] = defaultdict(list)
+    for right, named in answered:
+        by_area[right].append(right == named[0])
     return Score(
         complaints=len(ranked),
         answered=len(answered) / (len(inside) or 1),
         first=sum(right == named[0] for right, named in answered) / n,
         top_two=sum(right in named[:2] for right, named in answered) / n,
+        average=sum(sum(hits) / len(hits) for hits in by_area.values()) / (len(by_area) or 1),
         quiet_outside=sum(not named for named in outside) / (len(outside) or 1),
     )
 
@@ -251,13 +263,14 @@ def compare(k: Knowledge, variant_id: str, train: list[Complaint], test: list[Co
     print(f"  Words understood:          {s.answered:.1%}")
     print(f"  Right system first:        {s.first:.1%} (95% range {low:.1%} to {high:.1%})")
     print(f"  Right system in first two: {s.top_two:.1%}")
+    print(f"  Average over the systems:  {s.average:.1%}")
     print(f"  Quiet if outside:          {s.quiet_outside:.1%}")
     usual, classifier = most_common(train), WordCounter(train)
     n = len(answered)
     print("  On the same answered complaints:")
     print(f"    Always the usual system: {sum(c.area == usual[0] for c, _ in answered) / n:.1%}")
-    trained = sum(classifier.rank(c.text)[0] == c.area for c, _ in answered) / n
-    print(f"    Trained word classifier: {trained:.1%}")
+    trained = score([(c.area, classifier.rank(c.text)) for c, _ in answered])
+    print(f"    Trained word classifier: {trained.first:.1%} (average {trained.average:.1%})")
     for area in usual:
         here = [(c.area == named[0]) for c, named in answered if c.area == area]
         total = sum(c.area == area for c in test)
@@ -267,8 +280,8 @@ def compare(k: Knowledge, variant_id: str, train: list[Complaint], test: list[Co
 
 
 if __name__ == "__main__":
-    # The variant with the largest set of petrol faults that these cars can have.
-    variant = sys.argv[1] if len(sys.argv) > 1 else "kiger-10"
+    # Nearly all of these cars are automatic.
+    variant = sys.argv[1] if len(sys.argv) > 1 else "kiger-10t-cvt"
     fetch(TUNE + TEST)
     tune, test = load(TUNE), load(TEST)
     print("TUNE cars")
