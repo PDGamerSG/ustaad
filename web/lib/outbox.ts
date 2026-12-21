@@ -37,8 +37,8 @@ export async function sendQueue(workshopId: string): Promise<{ sent: number; ref
         result.sent += 1;
       } catch (error) {
         const status = error instanceof ApiError ? error.status : 0;
-        // 401: sign in again. 5xx or no answer: try later. The rest can never succeed.
-        if (status < 400 || status === 401 || status >= 500) break;
+        // 401: sign in again. 429, 5xx or no answer: try later. The rest can never succeed.
+        if (status < 400 || status === 401 || status === 429 || status >= 500) break;
         result.refused += 1;
       }
       remove(job.body.id);
