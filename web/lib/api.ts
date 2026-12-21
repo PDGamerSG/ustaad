@@ -72,6 +72,8 @@ export type Diagnosis = {
 
 export type Repair = {
   locked: boolean;
+  /** Set by the phone: only the server can unlock these steps. */
+  needs_network?: boolean;
   safety: { id: string; text: string; text_en: string }[];
   minutes: number | null;
   tools: string[];

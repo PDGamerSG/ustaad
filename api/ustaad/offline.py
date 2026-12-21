@@ -15,7 +15,7 @@ from ustaad.language import Language, find_dtcs, match_symptoms
 from ustaad.models import Evidence, Knowledge, Notice
 from ustaad.notices import SHOW_FROM, relevant
 
-FORMAT = 3
+FORMAT = 4
 """Raise this, and FORMAT in web/lib/offline/engine.ts, when the shape of the bundle changes.
 Phones then drop the data that they have kept."""
 
@@ -49,7 +49,7 @@ def bundle(
         return language.localise(items, lang)
 
     faults, checks, safety = list(k.faults.values()), list(k.checks.values()), k.safety.values()
-    steps = iter(local([s for f in faults for s in f.repair.steps]))
+    steps = iter(local([s for f in faults if not f.hv for s in f.repair.steps]))
     codes = local([f"{d.code} {d.name}" for d in k.dtcs.values()])
     return {
         "format": FORMAT,
@@ -119,7 +119,10 @@ def bundle(
                 "repair": {
                     "minutes": f.repair.minutes,
                     "tools": f.repair.tools,
-                    "steps": [{"text": next(steps), "text_en": s} for s in f.repair.steps],
+                    # High voltage steps never leave the server without the safety answers.
+                    "steps": []
+                    if f.hv
+                    else [{"text": next(steps), "text_en": s} for s in f.repair.steps],
                     "parts": [k.parts[p].model_dump() for p in f.repair.parts],
                 },
             }
