@@ -105,6 +105,8 @@ def read(sample: Sample, book: SignalBook) -> dict[str, Value]:
     out: dict[str, Value] = {}
     for name, paths in book.signals.items():
         found = [sample.values[p] for p in paths if p in sample.values]
+        # One wheel may send text and another one a number. Those cannot be compared.
+        found = [v for v in found if not isinstance(v, str)] or found
         if found:
             out[name] = found[0] if len(found) == 1 else max(found)
     low, high = out.get("cell_low"), out.get("cell_high")
@@ -145,6 +147,13 @@ def _matches(rule: Rule, samples: list[Sample], rows: dict[float, dict[str, Valu
     return True
 
 
+def _moving(rows: list[dict[str, Value]]) -> bool:
+    """An adapter can miss a value, so the last known speed counts. A car that sends data
+    but no speed counts as moving, because then the driver sees no details."""
+    known = [r["speed"] for r in rows if isinstance(r.get("speed"), int | float)]
+    return known[-1] > 0.5 if known else bool(rows)
+
+
 class CarEvidence(BaseModel):
     moving: bool
     matched: list[str]
@@ -171,9 +180,8 @@ def evaluate(
     for r in sorted(hits, key=lambda r: r.answer == "yes"):  # a problem wins over "normal"
         if r.check:
             answers[r.check] = Answer(check_id=r.check, result=r.answer, by_car=True)
-    speed = rows[samples[-1].t].get("speed", 0) if samples else 0
     return CarEvidence(
-        moving=isinstance(speed, int | float) and speed > 0.5,
+        moving=_moving([rows[s.t] for s in samples]),
         matched=[r.id for r in hits],
         problems=[r for r in hits if r.is_problem],
         symptoms=list(dict.fromkeys(r.symptom for r in hits if r.symptom)),

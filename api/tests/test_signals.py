@@ -187,3 +187,28 @@ def test_a_measurement_alone_points_to_the_right_part(client):  # noqa: F811
     parked = drive(values={BATTERY: 12.0, SPEED: 0})
     flat = post(client, variant_id="kwid-10", samples=parked)
     assert flat["causes"][0]["fault_id"] == "alternator_failed"
+
+
+def test_a_missed_speed_value_does_not_make_the_car_parked():
+    samples = drive(seconds=20, values={SPEED: 90})
+    del samples[-1].values[SPEED]
+    assert evaluate(BOOK, K, "kwid-10", samples).moving
+    for s in samples:
+        s.values.pop(SPEED, None)
+    assert evaluate(BOOK, K, "kwid-10", samples).moving
+    assert not evaluate(BOOK, K, "kwid-10", []).moving
+
+
+def test_a_wheel_that_sends_text_does_not_break_the_others():
+    wheel = "Vehicle.Chassis.Axle.Row1.Wheel."
+    values = {f"{wheel}Left.Brake.PadWear": "n/a", f"{wheel}Right.Brake.PadWear": 95}
+    assert hits("kwid-10", drive(values=values)) == {"pads_worn"}
+
+
+def test_an_unknown_code_never_lowers_the_advice(client):  # noqa: F811
+    def severity(*codes):
+        body = {"variant_id": "kwid-10", "dtcs": codes}
+        return client.post("/vehicle/assess", json=body).json()["alert"]["severity"]
+
+    assert severity("P0133") == "plan"
+    assert severity("P0133", "C0035") == "soon"
