@@ -170,3 +170,23 @@ test("a learner solves a virtual car", async ({ page }) => {
   await expect(checks).toHaveCount(4);
   expect(errors).toEqual([]);
 });
+
+test("a danger that the found fault does not explain becomes the next job", async ({ page }) => {
+  await page.goto("/workshop");
+  await page.getByRole("textbox").first().fill("no pickup, whistling sound and spongy brake, code P0299");
+  await button(page, "Add").click();
+  await button(page, "Start checks").click();
+  const headline = page.getByRole("heading", { level: 1 });
+  for (let i = 0; i < 8 && !(await headline.textContent())?.includes("turbo hose"); i++) {
+    const question = await headline.textContent();
+    await button(page, question?.includes("turbo to intercooler") ? "Yes" : "No").click();
+    await expect(headline).not.toHaveText(question ?? "");
+  }
+  await expect(headline).toHaveText("Leaking turbo hose");
+  await expect(page.getByRole("alert").filter({ hasText: "Brake pedal feels soft" })).toBeVisible();
+  await button(page, "Show repair steps").click();
+  await button(page, "Yes, fixed").click();
+  await signIn(page);
+  await button(page, "Check this next").click();
+  await expect(headline).toContainText("brake pedal");
+});

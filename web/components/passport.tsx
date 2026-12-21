@@ -171,6 +171,7 @@ function Verdict({ data }: { data: PassportData }) {
       t("odometerDrop", { before: km(d.before_km), after: km(d.after_km) }),
     ),
     ...data.open_faults.map((name) => t("stillOpen", { name })),
+    ...data.open_signs.map((name) => t("signOpen", { name })),
     ...(data.unexplained ? [t("notExplained")] : []),
   ];
   return (
