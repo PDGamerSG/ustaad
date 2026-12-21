@@ -10,12 +10,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from ustaad import engine
-from ustaad.engine import Answer, Engine, Observations
+from ustaad.engine import Answer, Engine, Observations, Sign
 from ustaad.language import Language, find_dtcs, match_symptoms
 from ustaad.models import Evidence, Knowledge, Notice
 from ustaad.notices import SHOW_FROM, relevant
 
-FORMAT = 2
+FORMAT = 3
 """Raise this, and FORMAT in web/lib/offline/engine.ts, when the shape of the bundle changes.
 Phones then drop the data that they have kept."""
 
@@ -75,6 +75,8 @@ def bundle(
             }
             for s in k.symptoms.values()
         },
+        "check_first": {s.id: s.check_first for s in k.symptoms.values() if s.check_first},
+        "danger": {v: _dangers(k, v) for v in k.variants},
         "symptoms": dict(
             zip(k.symptoms, local([s.name for s in k.symptoms.values()]), strict=True)
         ),
@@ -87,6 +89,7 @@ def bundle(
                 "how": how,
                 "how_en": c.how,
                 "minutes": c.minutes,
+                "runs_engine": c.runs_engine,
             }
             for c, ask, how in zip(
                 checks, local([c.ask for c in checks]), local([c.how for c in checks]), strict=True
@@ -126,6 +129,15 @@ def bundle(
     }
 
 
+def _dangers(k: Knowledge, variant_id: str) -> list[str]:
+    """Symptoms, codes and checks that alone mean "do not drive"."""
+    signs = [Sign(kind="symptom", id=s.id) for s in k.symptoms_for(variant_id)]
+    signs += [Sign(kind="dtc", id=d) for d in k.dtcs]
+    signs += [Sign(kind="check", id=c) for c in k.checks]
+    engine = Engine(k, Evidence())
+    return [s.id for s in signs if engine.is_danger(variant_id, s)]
+
+
 SAYINGS = [
     "Car has no power and there is a whistling sound, code p0299",
     "gaadi jhatka maarti, mileage kam",
@@ -137,6 +149,9 @@ SAYINGS = [
     "steering vibrates at 90, brakes squeal",
     "car is not charging and range is low P0A7F P9999",
     "I want to go back to Chennai",
+    "brakes are not working, pedal goes to the floor",
+    "strong petrol smell and smoke from the bonnet",
+    "डैशबोर्ड से जलने की बू आ रही है",
 ]
 
 
@@ -169,6 +184,11 @@ def make_fixture() -> dict:
             symptoms=[s for s, p in fault.symptoms.items() if rng.random() < p],
             dtcs=[d for d, p in fault.dtcs.items() if rng.random() < p],
         )
+        if rng.random() < 0.3:  # a second fault, so that signs do not fit together
+            second = rng.choice(k.faults_for(variant))
+            obs.symptoms = list(
+                dict.fromkeys([*obs.symptoms, max(second.symptoms, key=second.symptoms.get)])
+            )
         for _ in range(rng.randint(0, 6)):
             check = diagnose(obs).next_check
             if check is None:
@@ -181,6 +201,7 @@ def make_fixture() -> dict:
                 "observations": obs.model_dump(),
                 "status": d.status,
                 "next_check": d.next_check,
+                "also_check": [s.id for s in d.also_check],
                 "unknown": d.unknown_probability,
                 "candidates": [[c.fault_id, c.probability] for c in d.candidates],
                 "notices": [

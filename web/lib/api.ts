@@ -55,6 +55,8 @@ export type Check = {
   minutes: number;
 };
 
+export type Sign = { kind: Reason["kind"]; id: string; label: string };
+
 export type Notice = { id: string; fault_id: string; message: string; created_at: string };
 
 export type Diagnosis = {
@@ -64,6 +66,8 @@ export type Diagnosis = {
   next_check: Check | null;
   /** From the manufacturer, about a fault that is likely now. */
   notices: Notice[];
+  /** Signs of danger that the found fault does not explain. The car may have two faults. */
+  also_check: Sign[];
 };
 
 export type Repair = {
@@ -129,6 +133,8 @@ export type Passport = {
   confirmed_repairs: number;
   open_faults: string[];
   unexplained: number;
+  /** Signs of danger that no confirmed repair explains. */
+  open_signs: string[];
   odometer_drops: { case_id: string; before_km: number; after_km: number }[];
   jobs: {
     id: string;

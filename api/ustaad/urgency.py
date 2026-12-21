@@ -2,15 +2,13 @@
 
 The engine looks for one fault. A car can have two, and then the second one makes
 the first look less likely. So each sign is judged alone as well as together with
-the others, and the most serious result counts.
+the others, and the most serious result counts. What was learned from closed jobs can
+raise the urgency but never lower it, because one wrong job must not make a car unsafe.
 """
 
-from ustaad.engine import UNKNOWN, Engine, Observations
+from ustaad.engine import STOP_WEIGHT, UNKNOWN, Engine, Observations
 from ustaad.models import Fault, Severity
 
-# In the seed graph, signs of danger put 37% or more on "stop" faults. Harmless signs
-# stay at 17% or less. The limits sit between the two groups.
-STOP_WEIGHT = 0.25
 SOON_WEIGHT = 0.4
 
 LIKELY_CAUSE = 0.12
@@ -52,7 +50,11 @@ def _explains(fault: Fault, sign: Observations) -> bool:
 def judge(engine: Engine, obs: Observations) -> tuple[Severity, list[Fault]]:
     """The urgency, and the faults worth naming. Every sign has a fault that explains it."""
     signs = _alone(obs)
-    levels = [_level(engine, o) for o in [obs, *signs]] if signs else ["soon"]
+    levels = (
+        [_level(e, o) for e in (engine, engine.by_seed) for o in [obs, *signs]]
+        if signs
+        else ["soon"]
+    )
     causes = _causes(engine, obs)
     for sign in signs:
         if not any(_explains(f, sign) for f in causes):

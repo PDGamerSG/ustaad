@@ -14,7 +14,7 @@ from pydantic import AfterValidator, AwareDatetime, BaseModel, Field, model_vali
 from ustaad import fleet, insights, notices, offline, recalls, skills
 from ustaad.auth import BRAND, TOKEN_SECONDS, Auth, TooManyAttempts
 from ustaad.config import get_settings
-from ustaad.engine import Answer, Diagnosis, Engine, Observations
+from ustaad.engine import Answer, Diagnosis, Engine, Observations, Sign
 from ustaad.language import LANGUAGES, Language, Understanding
 from ustaad.models import (
     Booking,
@@ -257,12 +257,18 @@ class NoticeOut(BaseModel):
     created_at: datetime
 
 
+class SignOut(Sign):
+    label: str
+
+
 class DiagnoseOut(BaseModel):
     status: Literal["need_symptom", "ask", "diagnosed", "handover"]
     candidates: list[CandidateOut]
     unknown_probability: float
     next_check: CheckOut | None
     notices: list[NoticeOut] = []
+    also_check: list[SignOut] = []
+    """Signs of danger that the found fault does not explain."""
 
 
 def _describe(k: Knowledge, language: Language, d: Diagnosis, lang: str) -> DiagnoseOut:
@@ -296,6 +302,7 @@ def _describe(k: Knowledge, language: Language, d: Diagnosis, lang: str) -> Diag
             )
             for c in d.candidates
         ],
+        also_check=[SignOut(**s.model_dump(), label=text[s.kind, s.id]) for s in d.also_check],
         next_check=CheckOut(
             id=check.id,
             ask=text["ask", check.id],
@@ -654,6 +661,8 @@ class PassportOut(BaseModel):
     confirmed_repairs: int
     open_faults: list[str]
     unexplained: int
+    open_signs: list[str]
+    """Signs of danger that no confirmed repair explains."""
     odometer_drops: list[OdometerDrop]
     jobs: list[JobOut]
     """Newest first."""
@@ -672,7 +681,7 @@ def get_passport(
     if passport is None:
         raise HTTPException(404, "this service passport does not exist")
     cases = store.passport_cases(passport_id)
-    result = review(cases)
+    result = review(k, cases)
     ids = list(dict.fromkeys(c.fault_id for c in cases if c.fault_id))
     names = dict(zip(ids, language.localise([k.faults[f].name for f in ids], lang), strict=True))
 
@@ -705,6 +714,13 @@ def get_passport(
         confirmed_repairs=result.confirmed_repairs,
         open_faults=[names[f] for f in result.open_faults],
         unexplained=result.unexplained,
+        open_signs=language.localise(
+            [
+                k.symptoms[s.id].name if s.kind == "symptom" else f"{s.id} {k.dtcs[s.id].name}"
+                for s in result.open_signs
+            ],
+            lang,
+        ),
         odometer_drops=result.odometer_drops,
         jobs=[job(c) for c in reversed(cases)],
         recalls=_recalls_out(k, language, waiting, lang),
@@ -980,6 +996,8 @@ def assess(body: AssessIn, store: StoreDep, language: LanguageDep) -> AssessOut:
         Engine(k, store.evidence()),
         Observations(variant_id=body.variant_id, symptoms=symptoms, dtcs=dtcs, answers=car.answers),
     )
+    if unknown and severity == "plan":
+        severity = "soon"  # nobody knows yet what this code means
     seen = [r.text for r in car.problems] + [k.symptoms[s].name for s in body.symptoms]
     seen += [f"{c} {k.dtcs[c].name}" for c in dtcs] + unknown
     title = seen[0] if car.problems or body.symptoms else book.code_stored
@@ -1197,9 +1215,9 @@ def update_booking(
 
 def _open_problems(store: Store, car: FleetCar) -> FleetCar:
     """The car without problems that a workshop has repaired since."""
-    if car.since and fleet.repaired(car, store.passport_cases(car.passport_id)):
-        return fleet.cleared(car)
-    return car
+    if car.since is None:
+        return car
+    return fleet.after_repairs(store.knowledge(), car, store.passport_cases(car.passport_id))
 
 
 def _tell_fleet(
@@ -1355,7 +1373,7 @@ def get_fleet(fleet_id: str, store: StoreDep, language: LanguageDep, lang: Lang 
         if not fleet.has_problem(car):
             return out
         level, faults = judge(engine, fleet.observations(car))
-        out.status = recalls.worst(level, out.status)
+        out.status = recalls.worst(level, out.status, *(["soon"] if car.other_codes else []))
         measured = [c for c, result in car.checks.items() if result == "yes"]
         signs = [k.symptoms[s].name for s in car.symptoms]
         signs += [

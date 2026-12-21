@@ -50,6 +50,9 @@ def load_translations(lang: str) -> dict[str, str]:
 def validate(k: Knowledge) -> None:
     """Fail at start-up if a fault points to something that does not exist."""
     tags = {t for v in k.variants.values() for t in v.tags}
+    first = {s.check_first for s in k.symptoms.values() if s.check_first}
+    if wrong := first - {c.id for c in k.checks.values() if not c.runs_engine}:
+        raise ValueError(f"checks to do before the engine runs: {sorted(wrong)}")
     for f in k.faults.values():
         missing = (
             (f.symptoms.keys() - k.symptoms.keys())

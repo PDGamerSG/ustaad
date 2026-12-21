@@ -3,7 +3,8 @@
 A virtual car gets a hidden fault. It shows symptoms, codes and check answers
 at random, with the probabilities in the graph. This shows that the engine asks
 useful questions and reaches the right answer. It does NOT show accuracy on real
-cars, because the same graph makes the cars and diagnoses them.
+cars, because the same graph makes the cars and diagnoses them. Each virtual car has
+one fault, so this also does not test cars with two.
 """
 
 import random
@@ -89,7 +90,7 @@ def evaluate(k: Knowledge, cars: int, seed: int = 1, connected: bool = False) ->
 
 
 if __name__ == "__main__":
-    cars = int(sys.argv[1]) if len(sys.argv) > 1 else 3000
+    cars = int(sys.argv[1]) if len(sys.argv) > 1 else 6000
     for connected in (False, True):
         score = evaluate(load_seed(), cars, connected=connected)
         print("Connected car" if connected else "Car without signals")

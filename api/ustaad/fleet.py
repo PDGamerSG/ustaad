@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 from typing import Literal
 
 from ustaad.engine import Answer, Observations
-from ustaad.models import Case, FleetCar, Severity
+from ustaad.models import Case, FleetCar, Knowledge, Severity
 
 Status = Severity | Literal["quiet", "new", "ok"]
 
@@ -31,11 +31,36 @@ def cleared(car: FleetCar) -> FleetCar:
     return car.model_copy(update={**empty, "since": None, "booking_id": None})
 
 
-def repaired(car: FleetCar, jobs: list[Case]) -> bool:
-    """True if a workshop confirmed a repair after the problem began."""
-    return car.since is not None and any(
-        c.outcome == "fixed" and c.closed_at > car.since for c in jobs
+def after_repairs(k: Knowledge, car: FleetCar, jobs: list[Case]) -> FleetCar:
+    """The car without the problems that a workshop has repaired since they began.
+
+    A repair clears only what its fault explains. A new cabin filter says nothing about
+    the brakes. Codes that the graph does not know stay until the fleet clears them.
+    """
+    done = [
+        c
+        for c in jobs
+        if c.outcome == "fixed" and c.fault_id and car.since and c.closed_at > car.since
+    ]
+    if not done:
+        return car
+    faults = [k.faults[c.fault_id] for c in done]
+
+    def left(found: list[str], links: str) -> list[str]:
+        return [i for i in found if not any(i in getattr(f, links) for f in faults)]
+
+    problems = left([c for c, r in car.checks.items() if r == "yes"], "checks")
+    rest = car.model_copy(
+        update={
+            "symptoms": left(car.symptoms, "symptoms"),
+            "dtcs": left(car.dtcs, "dtcs"),
+            "checks": dict.fromkeys(problems, "yes"),
+        }
     )
+    if not has_problem(rest):
+        return cleared(car)
+    # An older job must not clear a problem that comes back after it.
+    return rest.model_copy(update={"since": max(c.closed_at for c in done), "booking_id": None})
 
 
 def report(

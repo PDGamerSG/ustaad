@@ -24,6 +24,8 @@ def look(variant="kwid-10", **signs):
         ("battery_light", "soon"),
         ("low_power", "soon"),
         ("tyre_warning", "soon"),
+        ("fuel_smell", "stop"),  # a leak can burn
+        ("burning_smell", "stop"),
         ("ac_not_cooling", "plan"),  # this once said "do not drive"
         ("weak_airflow", "plan"),
     ],
@@ -57,3 +59,16 @@ def test_dangerous_faults_are_called_dangerous():
             if f.severity == "stop":
                 signs = [s for s, p in f.symptoms.items() if p >= 0.5]
                 assert look(v, symptoms=signs)[0] == "stop", (v, f.id)
+
+
+def test_closed_jobs_never_lower_the_urgency():
+    """Sixty wrong jobs once turned the oil warning into "tell us at the next service"."""
+    n = 5000
+    taught = Evidence(
+        variant_fault={"kwid-10": {"cabin_filter_blocked": n}},
+        fault={"cabin_filter_blocked": n},
+        fault_symptom={"cabin_filter_blocked": {s.id: n for s in K.symptoms.values()}},
+    )
+    engine = Engine(K, taught)
+    for s in ("oil_light", "soft_brake_pedal", "fuel_smell"):
+        assert judge(engine, Observations(variant_id="kwid-10", symptoms=[s]))[0] == "stop"

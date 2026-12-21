@@ -115,7 +115,9 @@ export function Workshop() {
     if (!diagnosis) return <Skeleton className="m-8 h-64 flex-1" />;
     if (stage === "repair" && top) return <Repair candidate={top} />;
     if (diagnosis.next_check) return <Question check={diagnosis.next_check} busy={isLoading} />;
-    if (diagnosis.status === "diagnosed" && top) return <Found candidate={top} />;
+    if (diagnosis.status === "diagnosed" && top) {
+      return <Found candidate={top} also={diagnosis.also_check} />;
+    }
     return <Handover diagnosis={diagnosis} />;
   }
 
@@ -174,7 +176,7 @@ export function Workshop() {
 
 function Closed() {
   const t = useText();
-  const { fixedBefore, passportId, queued, newJob } = useApp();
+  const { fixedBefore, passportId, queued, also, newJob, checkAlso } = useApp();
   const link = passportId && `${location.origin}/passport/${passportId}`;
   return (
     <>
@@ -190,6 +192,12 @@ function Closed() {
               ? t("savedCount", { n: fixedBefore })
               : t("savedOther")}
         </p>
+        {also.length > 0 && (
+          <section className="mt-7 max-w-prose rounded-xl bg-destructive p-5 text-white">
+            <h2 className="text-xl font-bold">{t("alsoTitle")}</h2>
+            <p className="mt-1 text-lg">{also.map((s) => s.label).join(", ")}</p>
+          </section>
+        )}
         {link && (
           <a
             href={link}
@@ -203,10 +211,23 @@ function Closed() {
           </a>
         )}
       </div>
-      <div className="grid bg-dado p-5 sm:p-8">
+      <div className="grid gap-3 bg-dado p-5 sm:p-8">
+        {also.length > 0 && (
+          <Button
+            onClick={checkAlso}
+            className="min-h-16 rounded-xl bg-marigold text-lg font-semibold text-foreground hover:bg-marigold/90"
+          >
+            {t("alsoStart")}
+          </Button>
+        )}
         <Button
           onClick={newJob}
-          className="min-h-16 rounded-xl bg-marigold text-lg font-semibold text-foreground hover:bg-marigold/90"
+          className={cn(
+            "min-h-16 rounded-xl text-lg font-semibold",
+            also.length > 0
+              ? "bg-white/15 text-white hover:bg-white/25"
+              : "bg-marigold text-foreground hover:bg-marigold/90",
+          )}
         >
           {t("newJob")}
         </Button>

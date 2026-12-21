@@ -106,7 +106,12 @@ function Screen() {
       <div className="grid flex-1 gap-4 px-5 pb-5 sm:px-8 lg:grid-cols-[1fr_24rem]">
         <div className="flex min-w-0 flex-col gap-4">
           {(alert || moving || open.length === 0) && (
-            <Status alert={alert} moving={moving} waiting={!result && link !== "off"} />
+            <Status
+              alert={alert}
+              moving={moving}
+              waiting={!result && link !== "off"}
+              lost={link === "off"}
+            />
           )}
           {!moving &&
             open.map((r) => (
@@ -195,28 +200,32 @@ function Status({
   alert,
   moving,
   waiting,
+  lost,
 }: {
   alert: Assessment["alert"];
   moving: boolean;
   waiting: boolean;
+  /** No data now. An old "all is well" must not stay on the screen. */
+  lost: boolean;
 }) {
   const t = useText();
   if (waiting) return <Skeleton className="min-h-56 flex-1 bg-dado" />;
-  const Icon = alert ? severityIcon[alert.severity] : CircleCheck;
+  const noData = lost && !alert;
+  const Icon = alert ? severityIcon[alert.severity] : noData ? Unplug : CircleCheck;
   return (
     <section
       aria-live="assertive"
       className={cn(
         "flex flex-col justify-center rounded-2xl p-7 sm:p-10",
-        panel[alert?.severity ?? "ok"],
+        noData ? "bg-white/10 text-white" : panel[alert?.severity ?? "ok"],
         (moving || !alert) && "min-h-72 flex-1",
       )}
     >
       <div className="flex items-start gap-5">
         <Icon className="mt-1 size-12 shrink-0 sm:size-16" aria-hidden />
         <div>
-          <h1 className="type-wide text-4xl sm:text-6xl">{alert?.title ?? t("carOk")}</h1>
-          <p className="mt-4 text-2xl sm:text-3xl">{alert?.action ?? t("carOkHelp")}</p>
+          <h1 className="type-wide text-4xl sm:text-6xl">{alert?.title ?? t(noData ? "carNoData" : "carOk")}</h1>
+          <p className="mt-4 text-2xl sm:text-3xl">{alert?.action ?? t(noData ? "carNoDataHelp" : "carOkHelp")}</p>
           {alert?.high_voltage && (
             <p className="mt-4 flex items-center gap-3 text-2xl font-semibold">
               <TriangleAlert className="size-7 shrink-0" aria-hidden />

@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
-import type { AnswerResult, Person } from "@/lib/api";
+import type { AnswerResult, Person, Sign } from "@/lib/api";
 
 export type JobAnswer = {
   check_id: string;
@@ -23,6 +23,8 @@ type Job = {
   fixedBefore: number | null;
   passportId: string | null;
   odometer: string;
+  /** Signs of danger that the repaired fault does not explain. They are the next job. */
+  also: Sign[];
   /** Closed without a network. The job waits in the outbox. */
   queued: boolean;
 };
@@ -42,6 +44,8 @@ type State = Job & {
   set: (values: Partial<Omit<State, "set">>) => void;
   addEvidence: (symptoms: string[], dtcs: string[]) => void;
   newJob: () => void;
+  /** Starts a second job on the same car, for the signs in `also`. */
+  checkAlso: () => void;
 };
 
 const emptyJob: Job = {
@@ -54,6 +58,7 @@ const emptyJob: Job = {
   fixedBefore: null,
   passportId: null,
   odometer: "",
+  also: [],
   queued: false,
 };
 
@@ -80,11 +85,26 @@ export const useApp = create<State>()(
           startedAt: s.startedAt ?? Date.now(),
         })),
       newJob: () => set(emptyJob),
+      checkAlso: () =>
+        set((s) => {
+          const ids = (kind: Sign["kind"]) => s.also.filter((a) => a.kind === kind).map((a) => a.id);
+          const measured = ids("check");
+          return {
+            ...emptyJob,
+            stage: "checks",
+            startedAt: Date.now(),
+            passportId: s.passportId,
+            odometer: s.odometer,
+            symptoms: ids("symptom"),
+            dtcs: ids("dtc"),
+            answers: s.answers.filter((a) => measured.includes(a.check_id)),
+          };
+        }),
     }),
     {
       name: "ustaad",
-      version: 3,
-      migrate: (old) => ({ ...(old as State), passportId: null, odometer: "", queued: false }),
+      version: 4,
+      migrate: (old) => ({ ...(old as State), ...emptyJob }),
     },
   ),
 );
