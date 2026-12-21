@@ -51,8 +51,19 @@ def test_bad_bookings_are_refused(client):  # noqa: F811
     assert client.get("/bookings/nope").status_code == 404
 
 
-def test_one_person_cannot_fill_the_list_without_end(client):  # noqa: F811
-    replies = [client.post("/bookings", json=LEAK) for _ in range(MAX_OPEN_BOOKINGS + 1)]
+def book_from(client, address: str):  # noqa: F811
+    return client.post("/bookings", json=LEAK, headers={"X-Forwarded-For": address})
+
+
+def test_one_person_cannot_fill_a_workshop(client):  # noqa: F811
+    replies = [book_from(client, "10.0.0.1").status_code for _ in range(21)]
+    assert replies == [201] * 20 + [429]
+    assert book_from(client, "10.0.0.1, 10.0.0.2").status_code == 201
+    assert book_from(client, "10.0.0.3, 10.0.0.1").status_code == 429  # a made-up first address
+
+
+def test_the_list_of_a_workshop_has_an_end(client):  # noqa: F811
+    replies = [book_from(client, f"10.0.1.{i}") for i in range(MAX_OPEN_BOOKINGS + 1)]
     assert replies[-1].status_code == 429
     codes = [r.json()["code"] for r in replies[:-1]]
     assert len(set(codes)) == MAX_OPEN_BOOKINGS

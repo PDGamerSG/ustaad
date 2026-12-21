@@ -4,7 +4,7 @@
 
 import { cookies } from "next/headers";
 
-import { type Account, accounts, API_URL } from "@/lib/server";
+import { type Account, accounts, API_URL, clientHeaders } from "@/lib/server";
 
 const unreachable = () =>
   Response.json({ detail: "The Ustaad API is not reachable." }, { status: 502 });
@@ -34,7 +34,7 @@ export async function POST(request: Request) {
   try {
     reply = await fetch(`${API_URL}/${who}/sign-in`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", ...clientHeaders(request) },
       body: await request.text(),
       cache: "no-store",
     });

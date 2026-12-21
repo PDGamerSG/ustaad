@@ -5,7 +5,8 @@ from ustaad.auth import DEMO_CODE, Auth
 from ustaad.config import Settings
 from ustaad.knowledge import load_seed
 from ustaad.language import Language
-from ustaad.main import app, get_auth, get_language, get_store, get_voice
+from ustaad.limits import Limiter
+from ustaad.main import app, get_auth, get_language, get_limiter, get_store, get_voice
 from ustaad.store.memory import MemoryStore
 from ustaad.voice import Voice
 
@@ -17,11 +18,13 @@ def client():
     store = MemoryStore()
     settings = Settings(_env_file=None)
     language, voice, auth = Language(settings), Voice(settings), Auth(settings)
+    limiter = Limiter()
     app.dependency_overrides = {
         get_store: lambda: store,
         get_language: lambda: language,
         get_voice: lambda: voice,
         get_auth: lambda: auth,
+        get_limiter: lambda: limiter,
     }
     # Not used as a context manager, so the real start-up does not run.
     yield TestClient(app)

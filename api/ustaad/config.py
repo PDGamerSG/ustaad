@@ -34,6 +34,13 @@ class Settings(BaseSettings):
     # Synthetic case history, so the console has something to show.
     demo_cases: bool = True
 
+    # Limits. Behind the web app the browser's address is in X-Forwarded-For.
+    proxy_hops: int = 1
+    """Proxies in front of this API that add an address to X-Forwarded-For."""
+    paid_calls_per_hour: int = 2000
+    """Calls to language and speech services, for everybody together. Above this the
+    offline matcher answers, so nobody is locked out."""
+
     cors_origins: str = "http://localhost:3000"
 
 
