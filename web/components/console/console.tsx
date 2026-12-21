@@ -122,6 +122,13 @@ export function Console() {
         <Figure label="Average time per job" value={`${Math.round(data.average_minutes)} min`} />
         <Figure label="Sent to hotline" value={percent(data.handover_rate)} />
       </dl>
+      {data.came_back > 0 && (
+        <p className="mt-3 max-w-prose text-muted-foreground">
+          {data.came_back === 1 ? "1 repair" : `${data.came_back} repairs`} did not hold: the car
+          came back within 30 days with the same trouble. The graph does not learn from{" "}
+          {data.came_back === 1 ? "it" : "them"}.
+        </p>
+      )}
 
       <section className="mt-10">
         <h2 className="text-2xl font-bold">Rising faults</h2>

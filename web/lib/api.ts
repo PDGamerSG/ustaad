@@ -215,6 +215,7 @@ export type Insights = {
   jobs: number;
   demo_jobs: number;
   fixed_rate: number;
+  came_back: number;
   handover_rate: number;
   average_minutes: number;
   weeks: { start: string; jobs: number; fixed_rate: number | null }[];

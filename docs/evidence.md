@@ -78,6 +78,22 @@ cd api && uv run python -m ustaad.realworld
 
 The first run downloads about 13 MB.
 
+## The fault radar on real history: not proven
+
+The console warns the manufacturer when a fault rises on one model. In the demo it finds a cluster that we planted. We also replayed it on real history: 13,143 dated complaints about the same 14 models, one week at a time, with the same limits. A recall counts as found if the radar raised an alarm for that model and vehicle system in the year before. The rules were fixed before the first run.
+
+**It found 1 of 44 recalls. Chance alone gives 0.5, so this proves nothing.**
+
+- The one hit: an alarm for the engine of the Ford EcoSport on 1 October 2023. The recall for its oil pump followed on 22 December 2023. One case can be luck.
+- The radar was quiet: 8 alarms in ten years over 14 models. A person can look at that few.
+- Two of the other alarms came shortly after a recall, when owners heard about it.
+
+Why so few? These models get about two complaints per week and model, and the radar needs at least five in four weeks for one system. It looks for a sudden rise, while many faults grow over years. And many recalls start in a test at the maker, before any owner writes. A network of workshops closes far more jobs than owners write complaints, but we cannot show that it is enough until there is such data.
+
+```bash
+cd api && uv run python -m ustaad.backtest
+```
+
 ## The test that is still missing
 
 Eight to ten mechanics, two cars and six planted faults. Half of the jobs with Ustaad and half without. Measure the time to the right fault, wrong parts and checks. No software test can replace this one.

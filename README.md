@@ -104,11 +104,12 @@ On 6000 simulated cars: 89% right fault, 2% wrong, 9% sent to the hotline. A mec
 
 ### Safety
 
-Three rules keep this safe:
+Four rules keep this safe:
 
 - **A second danger stays visible.** If the found fault does not explain a sign such as a soft brake pedal, Ustaad says so in red and makes it the next job on the same car.
 - **The engine stays off when it must.** After deep water or with an oil warning, checks that run the engine wait until the air filter or the dipstick is seen.
 - **Learning never lowers a warning.** Closed jobs change which fault is likely. They can raise the urgency for a driver, never lower it.
+- **Only repairs that hold teach.** If a car comes back within 30 days with a sign that the repaired fault explains, the first job does not count as fixed and the graph does not learn from it.
 
 ## What is real and what is not
 
@@ -119,7 +120,7 @@ Three rules keep this safe:
 - Recalls are a demo and not a legal recall process. They name a model and build months. A real one needs the chassis numbers from the manufacturer and the rules of the authorities.
 - Anyone with the address of a fleet board can see and change it. A real service needs accounts for fleets, and a limit on how many boards one person can make.
 - Workshops book no real parts. "Part is ready" is a button that a person presses, and there is no link to a stock system yet.
-- Job history in the console is synthetic. One cluster is planted to show how the radar works.
+- Job history in the console is synthetic. One cluster is planted to show how the radar works. On real owner complaints the radar did no better than chance: it found 1 of 44 recalls early. [The reasons](docs/evidence.md#the-fault-radar-on-real-history-not-proven) are in the evidence.
 - Prices are illustrative.
 - All repair text is stored in Hindi and Tamil, so both work without a key. Tests check that numbers and warnings survive, but a native-speaking technician still has to review the wording before field use.
 - Without `WORKSHOP_CODES` every workshop accepts the demo code 1234. Set long codes, a `BRAND_CODE` and a `SECRET_KEY` before others can reach the app, because closed jobs change what the graph learns.
@@ -132,6 +133,7 @@ api/ustaad/store       Neo4j and in-memory stores
 api/ustaad/engine.py   diagnosis
 api/ustaad/signals.py  car signals to evidence
 api/ustaad/passport.py service record of one car
+api/ustaad/comebacks.py repairs that did not hold
 api/ustaad/recalls.py  recalls that are still open on a car
 api/ustaad/fleet.py    state of the cars of a fleet
 api/ustaad/skills.py   skill record of one mechanic
@@ -139,6 +141,7 @@ api/ustaad/auth.py     workshop sign-in
 api/ustaad/insights.py emerging-fault radar
 api/ustaad/language.py understanding and translation
 api/ustaad/realworld.py test on real complaints
+api/ustaad/backtest.py  the radar on real history
 api/ustaad/voice.py    speech
 bridge/                reads a car (OBD-II, KUKSA) for the in-car screen
 web/                   Next.js app

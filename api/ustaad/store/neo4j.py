@@ -7,6 +7,7 @@ from hashlib import sha256
 
 from neo4j import Driver, GraphDatabase, RoutingControl
 
+from ustaad.comebacks import COMEBACK_DAYS
 from ustaad.knowledge import validate
 from ustaad.models import (
     Booking,
@@ -86,6 +87,20 @@ CALL (c, row) {
   MATCH (m:Mechanic {id: row.mechanic_id})
   MERGE (c)-[:DONE_BY]->(m)
 }
+"""
+
+
+# Jobs that were closed as fixed and did not come back. The same rule as in comebacks.py.
+HELD = f"""
+MATCH (c:Case {{outcome: 'fixed'}})-[:RESOLVED_AS]->(f:Fault)
+WHERE NOT EXISTS {{
+  MATCH (c)<-[:HAS_JOB]-(:Passport)-[:HAS_JOB]->(later:Case)
+  WHERE c.closed_at < later.closed_at <= c.closed_at + duration({{days: {COMEBACK_DAYS}}})
+    AND EXISTS {{
+      MATCH (c)-[:REPORTED|LOGGED]->(sign)<-[:REPORTED|LOGGED]-(later)
+      WHERE EXISTS {{ (sign)-[:INDICATES]->(f) }}
+    }}
+}}
 """
 
 
@@ -370,12 +385,12 @@ class Neo4jStore:
         self._evidence = None
 
     def evidence(self) -> Evidence:
-        """Counts over all fixed cases. Cached briefly, because every request needs them."""
+        """Counts over all repairs that held. Cached briefly, because every request needs them."""
         fresh = time.monotonic() - self._evidence_at < EVIDENCE_TTL_SECONDS
         if self._evidence is not None and fresh:
             return self._evidence
 
-        fixed = "MATCH (c:Case {outcome: 'fixed'})-[:RESOLVED_AS]->(f:Fault) "
+        fixed = HELD
         evidence = Evidence()
         for r in self._read(
             fixed + "MATCH (c)-[:ON]->(v:Variant) RETURN v.id AS a, f.id AS b, count(*) AS n"

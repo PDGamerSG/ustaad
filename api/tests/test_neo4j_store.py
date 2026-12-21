@@ -95,6 +95,44 @@ def test_passports_match_the_memory_store(graph):
     assert [c.odometer_km for c in graph.passport_cases(passport.id)] == [9_995, 9_999]
 
 
+def test_repairs_that_came_back_match_the_memory_store(graph):
+    now = datetime.now(UTC)
+    before, memory = graph.evidence(), MemoryStore()
+    visits = {
+        "back-1": [("spark_plug_worn", 9, "rough_idle"), ("ignition_coil_failed", 2, "rough_idle")],
+        "back-2": [("boost_hose_leak", 9, "soft_brake_pedal"), ("brake_fluid_air", 8, "whistle")],
+        "back-3": [("spark_plug_worn", 50, "rough_idle"), ("spark_plug_worn", 2, "rough_idle")],
+    }
+    for store in (graph, memory):
+        for car, jobs in visits.items():
+            store.add_passport(Passport(id=car, variant_id="kiger-10t", created_at=now))
+            store.add_cases(
+                [
+                    Case(
+                        id=f"{car}-{day}",
+                        variant_id="kiger-10t",
+                        workshop_id="ws-tn-1",
+                        symptoms=[sign],
+                        fault_id=fault,
+                        outcome="fixed",
+                        minutes=20,
+                        closed_at=now - timedelta(days=day),
+                        passport_id=car,
+                    )
+                    for fault, day, sign in jobs
+                ]
+            )
+    expected = memory.evidence().fault
+    assert expected == {
+        "ignition_coil_failed": 1,
+        "boost_hose_leak": 1,
+        "brake_fluid_air": 1,
+        "spark_plug_worn": 2,
+    }
+    after = graph.evidence().fault
+    assert {f: n - before.fault.get(f, 0) for f, n in after.items() if f in expected} == expected
+
+
 def test_bookings_match_the_memory_store(graph):
     now = datetime.now(UTC)
     memory = MemoryStore()
