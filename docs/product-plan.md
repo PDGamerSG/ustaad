@@ -11,7 +11,7 @@ A Renault owner in a small town reports "the car jerks when I accelerate". The t
 Three facts make this worse each year:
 
 1. Cars are getting harder to diagnose: turbo petrol engines, hybrids, then EVs. Fewer than 1% of India's 5 million mechanics hold a high-voltage certification.
-2. Renault is growing its network toward 500 showrooms and already runs more than 200 mobile workshops, far from any expert.
+2. Renault is growing its network toward 500 showrooms and already has more than 250 mobile workshop locations, far from any expert.
 3. After warranty, many owners move to independent garages. Renault then loses the parts sale and stops learning how its cars fail.
 
 ## 2. Users
