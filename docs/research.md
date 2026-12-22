@@ -1,6 +1,6 @@
 # Research: RENNOVERSITY 2026-27
 
-Research date: 19 December 2026, competitors checked again on 22 December 2026. Numbers carry a source link where we have one. Most sources were read as search summaries, not in full, so open the link before quoting a number on a slide.
+Research date: 19 December 2026, competitors checked again on 22 December 2026. Numbers carry a source link where we have one. Sources marked "opened" were read in full on 22 December 2026. The others were read as search summaries, so open the link before quoting a number on a slide.
 
 ## 1. The hackathon
 
@@ -66,33 +66,33 @@ None of these is marked as a winner.
 
 ## 3. Renault in India: what the company needs now
 
-- Renault's India plan, announced April 2026: seven models, two new platforms, up to 90% localisation, about EUR 2 billion in yearly exports and 5% market share by 2030 ([Autocar Professional](https://www.autocarpro.in/NEWS/greater-india-autonomy-new-platforms-at-the-core-of-renaults-revival-plan-132153)).
+- Renault's India plan of April 2026: two new platforms ([Autocar Professional, opened](https://www.autocarpro.in/NEWS/greater-india-autonomy-new-platforms-at-the-core-of-renaults-revival-plan-132153)). Seven models by the end of the decade ([Autocar Professional, opened](https://www.autocarpro.in/NEWS/renault-india-eyes-500-showrooms-by-end-of-2027-134933)). A market share target of 5%, which an earlier version of this page named, is not in these articles.
 - The new Duster went on sale in March 2026, built in Chennai alongside Triber and Kiger. It ships with "Renault Forever", coverage up to 7 years or 150,000 km ([Autocar Professional](https://www.autocarpro.in/news/renault-india-begins-nationwide-deliveries-of-new-duster-suv-132111)).
 - Sales: 44,028 units from January to November 2026, up 28.7% ([The Machine Maker](https://themachinemaker.com/news/renault-india-records-28-7-domestic-sales-growth-to-44028-units-in-january-november-2026/)).
-- Network: about 638 sales and service touchpoints, more than 200 of them Workshop on Wheels units, with a plan for nearly 500 showrooms by the end of 2027 ([Autocar Professional](https://www.autocarpro.in/NEWS/renault-india-eyes-500-showrooms-by-end-of-2027-134933)). Another article of the same magazine says more than 450 service points, 250 of them mobile, and more than 350 for sales ([Autocar Professional](https://www.autocarpro.in/news/renault-india-begins-nationwide-deliveries-of-new-duster-suv-132111)). The two do not add up in the same way, so ask Renault before you use a number on a slide.
-- EVs: Kiger EV and Triber EV are reported for FY2027 ([Autocar Professional](https://www.autocarpro.in/news/exclusive-renault-to-enter-the-mainstream-ev-market-with-kiger-and-triber-ev-in-fy27-124369)).
+- Network: more than 450 service points, more than 250 of them Workshop on Wheels locations, and more than 350 for sales ([Autocar Professional, opened](https://www.autocarpro.in/news/renault-india-begins-nationwide-deliveries-of-new-duster-suv-132111)). The plan is nearly 500 showrooms by the end of 2027 ([Autocar Professional, opened](https://www.autocarpro.in/NEWS/renault-india-eyes-500-showrooms-by-end-of-2027-134933)). We found no source for the figure of 638 touchpoints that stood here before.
+- EVs: Kiger EV and Triber EV were reported for FY27 in a headline of January 2025 ([Autocar Professional, opened](https://www.autocarpro.in/news/exclusive-renault-to-enter-the-mainstream-ev-market-with-kiger-and-triber-ev-in-fy27-124369)). The text says that production of the Kiger EV should start in the second half of 2026.
 
 Put together: the car parc is growing fast, the network is being stretched into smaller towns, the technology in the cars is jumping (new platform, turbo petrol, hybrids, then EVs), and a 7-year service promise makes every wrong diagnosis Renault's cost. Service quality is where this strategy can break.
 
 ### Renault has already proved the idea, in France
 
-In June 2025 Renault's aftersales team launched two AI tools ([Journal de l'Automobile](https://journalauto.com/constructeurs/pour-ses-diagnostics-renault-a-lia-fine/)):
+In June 2025 Renault's aftersales team launched two AI tools ([Journal de l'Automobile, opened](https://journalauto.com/constructeurs/pour-ses-diagnostics-renault-a-lia-fine/)):
 
 - "Diag du bruit": matches a described noise against about 20,000 recordings. Target: 10% fewer hotline calls. Planned for 8,000 users by end of 2025 and international launch in 2026.
-- "Diag Predict": predicts the faulty part from fault codes. Renault says it could contribute to more than 60% of network diagnoses.
+- "Diag Predict": predicts the faulty part from fault codes. Renault says it could in time contribute to more than 60% of diagnoses. That is a hope and not a result. The network gets it from 2026.
 
 The noise tool is used by service advisers and dealer technicians through Renault's network portal. We found no sign that either tool supports Indian languages or voice use. Our reading is that the conditions of India are not covered: a technician in a van in rural Tamil Nadu, speaking Tamil, hands dirty, on a low-cost Android phone, with patchy network.
 
 ## 4. The market gap
 
-- India has more than 5 million mechanics. Fewer than 45,000 hold the accredited high-voltage EV certification. The skills council's target is 200,000 by 2027 ([Marqstats](https://marqstats.com/insights/india-high-voltage-technician-shortage-asdc/)).
-- The Indian automotive aftermarket was USD 12.41 billion in 2026 and is forecast at USD 18.23 billion by 2032. Independent garages hold 56% of the service channel. Electrical and electronics parts grow fastest, at 9.2% a year ([Mordor Intelligence](https://www.mordorintelligence.com/industry-reports/india-automotive-aftermarket-market)).
+- India has more than 5 million mechanics. Fewer than 45,000 hold the accredited high-voltage EV certification. The skills council's target is 200,000 by 2027 ([Marqstats, opened](https://marqstats.com/insights/india-high-voltage-technician-shortage-asdc/)).
+- The Indian automotive aftermarket was USD 12.41 billion in 2026 and is forecast at USD 18.23 billion by 2032. Independent garages and multi-brand workshops together hold 56% of the service channel. Electrical and electronics parts grow fastest, at 9.2% a year ([Mordor Intelligence, opened](https://www.mordorintelligence.com/industry-reports/india-automotive-aftermarket-market)).
 - Owners leave the dealer network after warranty. An older Frost & Sullivan estimate, quoted second-hand in trade press, says nearly 70% move to independent garages within two years. We did not trace the original, so do not put it on a slide without checking. The manufacturer then loses the parts revenue and the field data.
 - Our assumption, to test in interviews with mechanics: service information is mostly in English, while mechanics work in Hindi, Tamil, Telugu, Marathi, Bengali, Kannada and other languages and often learn by apprenticeship.
 
 Competitors:
 
-- Fixomotive: the closest company in India. Its site offers AI troubleshooting for trucks and also for cars, in 10 Indian languages, with simulated practice and a version under the manufacturer's own name ([fixomotive.in](https://fixomotive.in/)). We read the site and did not try the product.
+- Fixomotive: the closest company in India. Its site offers AI troubleshooting for trucks and also for cars, in 10 Indian languages, with simulated practice and a version under the manufacturer's own name ([fixomotive.in](https://fixomotive.in/)). The site says that it needs an internet connection and that its own live data adapter is "coming soon". It does not mention voice, field data for the manufacturer, or an accuracy test. We read the site and did not try the product.
 - Workshop scan tools: read fault codes. Language support and price were not researched.
 - In-car assistants such as the one in the Hyundai Bayon: for drivers, not for repair.
 - ARI and similar shop software: booking and billing, not diagnosis.
